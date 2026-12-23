@@ -64,8 +64,9 @@ ul{margin:0}
 .target{position:absolute;z-index:20;user-select:none;border-radius:999px;padding:16px;font-size:120px;line-height:1;transform:translate(-50%,-50%);touch-action:manipulation;transition:transform .075s}
 @media(min-width:640px){.target{font-size:150px}}
 .target:active{transform:translate(-50%,-50%) scale(.85)}
-.target.virus{font-size:84px;padding:12px}
-.target .inner{position:relative;display:inline-block}
+.target.virus{font-size:84px;padding:36px}
+.target .inner{position:relative;display:inline-block;pointer-events:none}
+#petLayer,#particleLayer{pointer-events:none}
 .cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))}
 .break-layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .break-layer>span{position:absolute}
@@ -1151,7 +1152,7 @@ function renderTarget(){
     btn.style.fontSize = Math.round(88 - 30 * (foe.hitsDone / Math.max(1, foe.hitsNeeded))) + "px";
     btn.style.filter = "drop-shadow(0 0 26px rgba(184,92,255,.65))";
     btn.setAttribute("aria-label", "Влучати по вірусу: " + foe.hitsDone + " з " + foe.hitsNeeded);
-    emoji.innerHTML = '<span class="foe-pulse">🦠</span>';
+    if (emoji.textContent !== "🦠") emoji.innerHTML = '<span class="foe-pulse">🦠</span>';
     $("cracks").style.display = "none";
     $("clickHint").textContent = "ВЛУЧАЙ САМ: " + foe.hitsDone + "/" + foe.hitsNeeded + "!";
   } else if (foe){
@@ -1160,7 +1161,7 @@ function renderTarget(){
     btn.style.left = "50%"; btn.style.top = "50%";
     btn.style.filter = "drop-shadow(0 0 26px rgba(255,49,49,.55))";
     btn.setAttribute("aria-label", "Бити монстра");
-    emoji.textContent = "👾";
+    if (emoji.textContent !== "👾") emoji.textContent = "👾";
     $("cracks").style.display = "none";
     $("clickHint").textContent = "БИЙ МОНСТРА, ПОКИ НЕ З'ЇВ УСЕ!";
   } else {
@@ -1169,7 +1170,7 @@ function renderTarget(){
     btn.style.left = "50%"; btn.style.top = "50%";
     btn.style.filter = "drop-shadow(0 0 24px rgba(0,255,65,.35))";
     btn.setAttribute("aria-label", "Клікати: " + SKINS[s.currentSkin].name);
-    emoji.textContent = s.currentSkin;
+    if (emoji.textContent !== s.currentSkin) emoji.textContent = s.currentSkin;
     var pct = Math.max(0, Math.min(100, (s.skinHp / Math.max(1, s.skinMaxHp)) * 100));
     $("cracks").style.display = pct < 75 ? "" : "none";
     $("crack2").style.display = pct < 50 ? "" : "none";
@@ -2017,7 +2018,19 @@ function downloadHtml(){
 }
 
 /* ---------- події ---------- */
-$("targetBtn").addEventListener("click", handleClick);
+/* Влучання реєструється одразу на pointerdown, а не на click (відпускання):
+   на ноутбуці click губився, якщо між натисканням і відпусканням ціль
+   встигала перерендеритися/зсунутися, тож вірус телепортувався лише
+   після кількох натискань. Наступний click після pointerdown ігноруємо,
+   щоб не було подвійного зарахування; click з detail===0 — це клавіатура. */
+$("targetBtn").addEventListener("pointerdown", function(e){
+  if (e.isPrimary === false) return;
+  if (typeof e.button === "number" && e.button !== 0) return;
+  handleClick(e);
+});
+$("targetBtn").addEventListener("click", function(e){
+  if (e.detail === 0) handleClick(e);
+});
 $("soundBtn").addEventListener("click", function(){
   s.soundOn = !s.soundOn;
   updateHud();
