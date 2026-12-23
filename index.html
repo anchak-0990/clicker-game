@@ -39,6 +39,7 @@ ul{margin:0}
 .scene{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .scene>*{position:absolute}
 .arena>*{position:relative;z-index:10}
+#sceneHost{position:absolute;inset:0;z-index:0}
 .toprow{display:flex;width:100%;max-width:448px;justify-content:space-between;align-items:center;gap:8px}
 .catalog-link{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.6);font-size:13px;font-weight:bold;text-decoration:none}
 .sound-btn{border:1px solid var(--border);background:rgba(0,0,0,.4);border-radius:8px;padding:6px 12px;font-size:16px}
@@ -57,7 +58,7 @@ ul{margin:0}
 .bar.xp{height:12px;border-color:var(--accent);background:#001a05} .bar.xp>div{background:var(--accent)}
 .flee-btn{margin-top:6px;border:1px solid var(--red);background:rgba(0,0,0,.5);border-radius:8px;padding:4px 12px;font-size:12px;font-weight:bold;color:var(--red)}
 .zone{position:relative;width:100%;flex:1;min-height:300px}
-.pet-orbit{position:absolute;z-index:10;pointer-events:none;font-size:36px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 8px rgba(0,234,255,.5));transition:left .25s ease-out,top .25s ease-out}
+.pet-orbit{position:absolute;z-index:30;pointer-events:none;font-size:36px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 8px rgba(0,234,255,.5));transition:left .25s ease-out,top .25s ease-out}
 .pet-orbit.small{font-size:30px}
 .pet-orbit>span{display:inline-block}
 .target{position:absolute;z-index:20;user-select:none;border-radius:999px;padding:16px;font-size:120px;line-height:1;transform:translate(-50%,-50%);touch-action:manipulation;transition:transform .075s}
@@ -68,7 +69,7 @@ ul{margin:0}
 .cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))}
 .break-layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .break-layer>span{position:absolute}
-.particle{position:absolute;z-index:30;pointer-events:none;font-weight:bold;font-size:20px;color:var(--accent);text-shadow:0 0 8px rgba(0,0,0,.9);animation:float-up .85s ease-out forwards;white-space:nowrap}
+.particle{position:absolute;z-index:40;pointer-events:none;font-weight:bold;font-size:20px;color:var(--accent);text-shadow:0 0 8px rgba(0,0,0,.9);animation:float-up .85s ease-out forwards;white-space:nowrap}
 .particle.crit{font-size:30px;color:var(--yellow)}
 .hint{border-radius:4px;background:rgba(0,0,0,.6);padding:2px 8px;font-size:12px;letter-spacing:.15em;color:var(--dim)}
 .level{margin-top:12px;width:100%;max-width:448px;border-radius:8px;background:rgba(0,0,0,.7);padding:8px 12px;text-align:center;backdrop-filter:blur(2px)}
@@ -244,8 +245,10 @@ details.howto ul{list-style:disc;padding-left:20px;gap:6px;margin-top:8px}
 /* ============================================================
    CLICKER — Anchak Games (статична версія для GitHub Pages)
    Скіни розбиваються й самі міняються, кожен дубль пета —
-   окремий екземпляр у слотах, вірус телепортується, бос без
-   таймера краде гроші й лікується ними, кейси рівнів,
+   окремий екземпляр у слотах, вірус долається тільки власними
+   влучаннями гравця (N влучань за T секунд, без HP), монстр
+   їсть фіксований відсоток балансу за секунду й лікується
+   частиною з'їденого, кейси рівнів,
    золоті квитки 🎫 і ключі-предмети 📎🗝️🔑.
    Прогрес зберігається в localStorage браузера.
    ============================================================ */
@@ -340,16 +343,18 @@ var KEYS = {
     source:"25% шанс після перемоги над вірусом 🦠" },
   old:{ emoji:"🗝️", name:"Старий ключ",
     opens:"🌌 Містичний кейс: секретні (80%) або легендарні (20%) речі",
-    source:"12% шанс після перемоги над босом 👾" },
+    source:"12% шанс після перемоги над монстром 👾" },
   gold:{ emoji:"🔑", name:"Золотий ключ",
     opens:"🌠 Золотий містичний кейс: гарантовано секретна річ + бонуси",
-    source:"2,5% шанс після перемоги над босом 👾 і 15% шанс бонусом із легендарного кейса" }
+    source:"2,5% шанс після перемоги над монстром 👾 і 15% шанс бонусом із легендарного кейса" }
 };
 var KEY_IDS = Object.keys(KEYS);
 
-var BOSS_EVERY_CLICKS = 100;
+var BOSS_EVERY_CLICKS = 100; /* монстр: внутрішня назва boss лишилася для сумісності збережень */
 var VIRUS_EVERY_CLICKS = 75;
-var VIRUS_TIME_SEC = 12;
+var VIRUS_TIME_SEC = 12; /* базовий час на 8 влучань; далі час росте разом із кількістю влучань */
+var VIRUS_BASE_HITS = 8;
+var VIRUS_MAX_HITS = 14;
 var VIRUS_PENALTY_SEC = 30;
 var COMBO_CAP = 100;
 var CASE_PRICES = { skin:1, pet:3, bg:2, currency:2 };
@@ -711,14 +716,34 @@ function beep(freq, dur){
   } catch (e) { /* звук ніколи не ламає гру */ }
 }
 
-/* ---------- бос і вірус ---------- */
-var BOSS_HEAL_FRACTION = 0.4;
-function randomVirusPos(prev){
-  for (var i = 0; i < 12; i++){
+/* ---------- монстр і вірус ----------
+   Монстр (kind:"boss" — внутрішня назва для сумісності збережень)
+   їсть гроші ПРОЦЕНТАМИ: фіксований відсоток від ПОТОЧНОГО балансу
+   за секунду. Відсоток не росте з часом бою, тож баланс ніколи не
+   з'їдається до нуля миттєво і монстр лишається переможним.
+   Додаткові запобіжники: монстр тікає, щойно з'їв MONSTER_EAT_CAP_PCT
+   від суми на старті бою (більше втратити не можна), а сумарне
+   лікування обмежене часткою його max HP — багатий гравець не
+   зробить монстра безсмертним.
+   Вірус не має HP: його долають тільки власні влучання гравця —
+   N влучань за T секунд; пети по вірусу не б'ють. */
+var MONSTER_EAT_PCT_PER_SEC = 2;      /* % від поточного балансу за секунду, фіксовано */
+var MONSTER_HEAL_FRACTION = 0.3;      /* лікується 30% з'їденого */
+var MONSTER_EAT_CAP_PCT = 30;         /* тікає, з'ївши 30% від суми на старті бою */
+var MONSTER_HEAL_CAP_FRACTION = 0.5;  /* сумарно лікується не більше ніж на 50% max HP */
+function randomVirusPos(prev, minDist){
+  var need = minDist || 34;
+  for (var i = 0; i < 16; i++){
     var pos = { x: 14 + Math.random() * 72, y: 16 + Math.random() * 68 };
-    if (!prev || Math.hypot(pos.x - prev.x, pos.y - prev.y) > 34) return pos;
+    if (!prev || Math.hypot(pos.x - prev.x, pos.y - prev.y) > need) return pos;
   }
   return { x: 14 + Math.random() * 72, y: 16 + Math.random() * 68 };
+}
+function virusHitsNeeded(st){
+  return Math.min(VIRUS_MAX_HITS, VIRUS_BASE_HITS + Math.floor(st.virusesKilled / 3));
+}
+function virusTimeFor(hits){
+  return VIRUS_TIME_SEC + Math.max(0, hits - VIRUS_BASE_HITS) * 0.8;
 }
 function spawnFoe(st, kind){
   var dmg = Math.max(1, rawClickIncome(st));
@@ -727,22 +752,28 @@ function spawnFoe(st, kind){
     return { kind:kind, hp:maxHp, maxHp:maxHp, timeLeft:0,
       rewardMoney: Math.ceil(dmg * 30 + 50 * (st.bossesKilled + 1)),
       rewardTickets: (st.bossesKilled + 1) % 5 === 0 ? 2 : 1,
-      stolen:0, stealRate: Math.max(2, dmg),
-      stealCap: Math.max(150, Math.min(st.money * 0.5, dmg * 90)),
+      eaten:0, startMoney:Math.max(0, st.money),
+      eatCap:Math.max(0, st.money) * MONSTER_EAT_CAP_PCT / 100,
+      healedTotal:0, healCap:maxHp * MONSTER_HEAL_CAP_FRACTION,
       age:0, pos:{ x:50, y:50 }, teleports:0 };
   }
-  var vHp = Math.ceil(Math.max(15, dmg * 12) * (1 + st.virusesKilled * 0.1));
-  return { kind:kind, hp:vHp, maxHp:vHp, timeLeft:VIRUS_TIME_SEC,
+  var hits = virusHitsNeeded(st);
+  var drift = st.virusesKilled >= 3 ? Math.min(9, 3.5 + st.virusesKilled * 0.5) : 0;
+  var ang = Math.random() * Math.PI * 2;
+  return { kind:kind, hp:0, maxHp:0,
+    hitsNeeded:hits, hitsDone:0, timeLeft:virusTimeFor(hits), timeTotal:virusTimeFor(hits),
     rewardMoney: Math.ceil(dmg * 20 + 30 * (st.virusesKilled + 1)),
     rewardTickets: (st.virusesKilled + 1) % 3 === 0 ? 1 : 0,
-    stolen:0, stealRate:0, stealCap:0, age:0, pos:randomVirusPos(), teleports:0 };
+    eaten:0, startMoney:0, eatCap:0, healedTotal:0, healCap:0,
+    age:0, pos:randomVirusPos(), teleports:0,
+    vx:Math.cos(ang) * drift, vy:Math.sin(ang) * drift * 0.8 };
 }
 function killFoe(st, foe){
   var next = clone(st);
   if (foe.kind === "boss") next.bossesKilled += 1; else next.virusesKilled += 1;
   var golden = 0, drops = [];
   if (foe.kind === "boss"){
-    if (next.bossesKilled % 5 === 0){ golden += 1; drops.push("🎫 золотий квиток (кожен 5-й бос!)"); }
+    if (next.bossesKilled % 5 === 0){ golden += 1; drops.push("🎫 золотий квиток (кожен 5-й монстр!)"); }
     else if (Math.random() < 0.08){ golden += 1; drops.push("🎫 золотий квиток (рідкісний дроп!)"); }
     if (Math.random() < 0.12){ next.keys.old += 1; drops.push("🗝️ СТАРИЙ КЛЮЧ! Відкриває містичний кейс"); }
     if (Math.random() < 0.025){ next.keys.gold += 1; drops.push("🔑 ЗОЛОТИЙ КЛЮЧ! Відкриває золотий містичний кейс"); }
@@ -750,7 +781,7 @@ function killFoe(st, foe){
     if (Math.random() < 0.25){ next.keys.clip += 1; drops.push("📎 скріпка! Відкриває бонусний кейс"); }
     if (Math.random() < 0.03){ golden += 1; drops.push("🎫 золотий квиток (рідкісний дроп!)"); }
   }
-  next.money += foe.stolen + foe.rewardMoney;
+  next.money += (foe.eaten || 0) + foe.rewardMoney;
   next.tickets += foe.rewardTickets;
   next.goldenTickets += golden;
   if (foe.kind === "boss") next.clicksSinceBoss = 0; else next.clicksSinceVirus = 0;
@@ -758,8 +789,8 @@ function killFoe(st, foe){
   next = xpRes.st;
   var ticketText = foe.rewardTickets > 0 ? " і +" + foe.rewardTickets + " 🎟️" : "";
   var head = foe.kind === "boss"
-    ? "🏆 Бос переможений! Повернуто вкрадені " + fmt(foe.stolen) + " 💰 + нагорода " + fmt(foe.rewardMoney) + " 💰" + ticketText
-    : "🦠 Вірус знищено! +" + fmt(foe.rewardMoney) + " 💰" + ticketText;
+    ? "🏆 Монстр переможений! Повернуто з'їдені " + fmt(foe.eaten || 0) + " 💰 + нагорода " + fmt(foe.rewardMoney) + " 💰" + ticketText
+    : "🦠 Вірус переможено влучаннями! +" + fmt(foe.rewardMoney) + " 💰" + ticketText;
   var events = [head].concat(drops.map(function(d){ return "✨ Знахідка: " + d; }), xpRes.events);
   return { st: next, events: events };
 }
@@ -947,18 +978,18 @@ function renderStatus(){
         '<div class="small" style="margin-top:6px" id="nextFoeLine"></div>';
     } else if (mode === "boss"){
       html =
-        '<div class="bold red">👾 БОС — без таймера, краде гроші!</div>' +
-        '<div class="bar boss" role="progressbar" aria-label="Здоров’я боса" id="foeBarWrap"><div id="foeBar" style="width:100%"></div></div>' +
+        '<div class="bold red">👾 МОНСТР — їсть твої гроші процентами!</div>' +
+        '<div class="bar boss" role="progressbar" aria-label="Здоров’я монстра" id="foeBarWrap"><div id="foeBar" style="width:100%"></div></div>' +
         '<div style="margin-top:4px;font-size:14px" id="foeHpLine"></div>' +
         '<div class="steal-pulse" style="margin-top:4px;font-size:14px;font-weight:bold;color:var(--red)" id="stolenLine"></div>' +
         '<div class="small" id="bossNote"></div>' +
-        '<button type="button" class="flee-btn" id="fleeBtn" aria-label="Втекти від боса, віддавши вкрадене"></button>';
+        '<button type="button" class="flee-btn" id="fleeBtn" aria-label="Втекти від монстра, віддавши з’їдене"></button>';
     } else {
       html =
         '<div class="bold" style="color:var(--epic)" id="virusTitle"></div>' +
-        '<div class="bar virus" role="progressbar" aria-label="Здоров’я вірусу" id="foeBarWrap"><div id="foeBar" style="width:100%"></div></div>' +
+        '<div class="bar virus" role="progressbar" aria-label="Влучання по вірусу" id="foeBarWrap"><div id="foeBar" style="width:0%"></div></div>' +
         '<div style="margin-top:4px;font-size:14px" id="foeHpLine"></div>' +
-        '<div class="small">телепортується після кожного твого влучання · не встигнеш — дохід ×0.5 і комбо в нуль на ' + VIRUS_PENALTY_SEC + ' с</div>';
+        '<div class="small">у віруса немає HP — треба влучити самому потрібну кількість разів за час; пети по вірусу не б’ють · він телепортується й ухиляється після кожного влучання · не встигнеш — дохід ×0.5 і комбо в нуль на ' + VIRUS_PENALTY_SEC + ' с</div>';
     }
     $("statusPanel").innerHTML = html;
     var flee = $("fleeBtn");
@@ -983,34 +1014,45 @@ function updateStatus(){
     var wrap = $("skinBarWrap");
     wrap.setAttribute("aria-valuenow", Math.ceil(s.skinHp));
     wrap.setAttribute("aria-valuemax", s.skinMaxHp);
-    $("nextFoeLine").textContent = "розбий скін — з’явиться випадковий зібраний · 👾 бос через " +
+    $("nextFoeLine").textContent = "розбий скін — з’явиться випадковий зібраний · 👾 монстр через " +
       (BOSS_EVERY_CLICKS - s.clicksSinceBoss) + " кліків · 🦠 вірус через " + (VIRUS_EVERY_CLICKS - s.clicksSinceVirus);
   } else {
     var bar = $("foeBar");
     if (!bar) return;
-    bar.style.width = Math.max(0, (foe.hp / foe.maxHp) * 100) + "%";
     var fwrap = $("foeBarWrap");
-    fwrap.setAttribute("aria-valuenow", Math.ceil(foe.hp));
-    fwrap.setAttribute("aria-valuemax", foe.maxHp);
-    $("foeHpLine").innerHTML = "HP " + fmt(foe.hp) + " / " + fmt(foe.maxHp) + " · нагорода: " +
-      '<span class="yellow">+' + fmt(foe.rewardMoney) + " 💰</span>" +
-      (foe.rewardTickets > 0 ? '<span class="cyan"> +' + foe.rewardTickets + " 🎟️</span>" : "");
     if (foe.kind === "boss"){
-      $("stolenLine").innerHTML = "💸 Вкрав уже: " + fmt(foe.stolen) + " 💰" +
-        '<span style="font-weight:normal;color:var(--dim)"> (краде ~' + fmtRate(foe.stealRate) +
-        " 💰/с, лікується на " + Math.round(BOSS_HEAL_FRACTION * 100) + "% вкраденого" +
-        (foe.stolen >= foe.stealCap ? ", більше вкрасти не може — наївся!" : "") + ")</span>";
-      $("bossNote").innerHTML = "перемога поверне вкрадене · гроші закінчаться — бос утече з ними · твої гроші: " +
-        '<span class="' + (s.money < foe.stealRate * 5 ? "bold red" : "yellow") + '">' + fmt(s.money) + " 💰</span>";
-      $("fleeBtn").textContent = "🏃 Втекти (бос забере вкрадені " + fmt(foe.stolen) + " 💰)";
+      bar.style.width = Math.max(0, (foe.hp / foe.maxHp) * 100) + "%";
+      fwrap.setAttribute("aria-valuenow", Math.ceil(foe.hp));
+      fwrap.setAttribute("aria-valuemax", foe.maxHp);
+      $("foeHpLine").innerHTML = "HP " + fmt(foe.hp) + " / " + fmt(foe.maxHp) + " · нагорода: " +
+        '<span class="yellow">+' + fmt(foe.rewardMoney) + " 💰</span>" +
+        (foe.rewardTickets > 0 ? '<span class="cyan"> +' + foe.rewardTickets + " 🎟️</span>" : "");
+      var eatenPct = foe.startMoney > 0 ? (foe.eaten / foe.startMoney) * 100 : 0;
+      $("stolenLine").innerHTML = "🍽️ Їсть " + MONSTER_EAT_PCT_PER_SEC + "% твого балансу за секунду · уже з’їв: " +
+        fmt(foe.eaten) + " 💰 (" + eatenPct.toFixed(1) + "%)" +
+        '<span style="font-weight:normal;color:var(--dim)"> · лікується на ' +
+        Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого; відсоток не росте з часом</span>";
+      $("bossNote").innerHTML = "перемога поверне з'їдене · монстр утече, щойно з'їсть " + MONSTER_EAT_CAP_PCT +
+        "% від суми на старті бою (" + fmt(foe.eatCap) + " 💰) — більше він узяти не може · твої гроші: " +
+        '<span class="yellow">' + fmt(s.money) + " 💰</span>";
+      $("fleeBtn").textContent = "🏃 Втекти (монстр забере з'їдені " + fmt(foe.eaten) + " 💰)";
     } else {
-      $("virusTitle").textContent = "🦠 ВІРУС-ТЕЛЕПОРТЕР · лишилося " + Math.ceil(foe.timeLeft) + " с";
+      bar.style.width = Math.max(0, Math.min(100, (foe.hitsDone / foe.hitsNeeded) * 100)) + "%";
+      fwrap.setAttribute("aria-valuenow", foe.hitsDone);
+      fwrap.setAttribute("aria-valuemax", foe.hitsNeeded);
+      $("virusTitle").textContent = "🦠 ВІРУС-УХИЛЯТОР · влучання " + foe.hitsDone + "/" + foe.hitsNeeded +
+        " · лишилося " + Math.max(0, foe.timeLeft).toFixed(1) + " с";
+      $("foeHpLine").innerHTML = "треба ще влучити: <span class=\"bold\" style=\"color:var(--epic)\">" +
+        (foe.hitsNeeded - foe.hitsDone) + "</span> · нагорода: " +
+        '<span class="yellow">+' + fmt(foe.rewardMoney) + " 💰</span>" +
+        (foe.rewardTickets > 0 ? '<span class="cyan"> +' + foe.rewardTickets + " 🎟️</span>" : "");
     }
   }
   void now;
 }
 
-function targetPos(){ return (foe && foe.kind === "virus") ? foe.pos : { x:50, y:50 }; }
+/* Пети завжди навколо центру (скін/монстр): по вірусу вони не б'ють і не ганяються за ним. */
+function targetPos(){ return { x:50, y:50 }; }
 
 function renderPets(){
   var actives = activePets(s);
@@ -1030,28 +1072,34 @@ function renderPets(){
   $("petLayer").innerHTML = html;
 }
 
+var renderedTeleports = -1;
 function renderTarget(){
   var btn = $("targetBtn");
   var emoji = $("targetEmoji");
   if (foe && foe.kind === "virus"){
-    btn.className = "target virus teleport-pop";
+    btn.className = "target virus" + (foe.teleports !== renderedTeleports ? " teleport-pop" : "");
+    renderedTeleports = foe.teleports;
     btn.style.left = foe.pos.x + "%";
     btn.style.top = foe.pos.y + "%";
+    /* ухиляння: з кожним влучанням вірус меншає — по ньому важче попасти */
+    btn.style.fontSize = Math.round(88 - 30 * (foe.hitsDone / Math.max(1, foe.hitsNeeded))) + "px";
     btn.style.filter = "drop-shadow(0 0 26px rgba(184,92,255,.65))";
-    btn.setAttribute("aria-label", "Розбивати вірус");
+    btn.setAttribute("aria-label", "Влучати по вірусу: " + foe.hitsDone + " з " + foe.hitsNeeded);
     emoji.innerHTML = '<span class="foe-pulse">🦠</span>';
     $("cracks").style.display = "none";
-    $("clickHint").textContent = "ЛОВИ ВІРУС!";
+    $("clickHint").textContent = "ВЛУЧАЙ САМ: " + foe.hitsDone + "/" + foe.hitsNeeded + "!";
   } else if (foe){
     btn.className = "target";
+    btn.style.fontSize = "";
     btn.style.left = "50%"; btn.style.top = "50%";
     btn.style.filter = "drop-shadow(0 0 26px rgba(255,49,49,.55))";
-    btn.setAttribute("aria-label", "Бити боса");
+    btn.setAttribute("aria-label", "Бити монстра");
     emoji.textContent = "👾";
     $("cracks").style.display = "none";
-    $("clickHint").textContent = "БИЙ БОСА, ПОКИ Є ГРОШІ!";
+    $("clickHint").textContent = "БИЙ МОНСТРА, ПОКИ НЕ З'ЇВ УСЕ!";
   } else {
     btn.className = "target";
+    btn.style.fontSize = "";
     btn.style.left = "50%"; btn.style.top = "50%";
     btn.style.filter = "drop-shadow(0 0 24px rgba(0,255,65,.35))";
     btn.setAttribute("aria-label", "Клікати: " + SKINS[s.currentSkin].name);
@@ -1098,7 +1146,7 @@ function updateHud(){
   soundBtn.setAttribute("aria-label", s.soundOn ? "Вимкнути звук" : "Увімкнути звук");
   var stats = $("panelStats");
   if (stats) stats.textContent = "Anchak Games · кліків: " + fmt(s.totalClicks) +
-    " · розбито скінів: " + fmt(s.totalBreaks) + " · босів: " + s.bossesKilled + " · вірусів: " + s.virusesKilled;
+    " · розбито скінів: " + fmt(s.totalBreaks) + " · монстрів: " + s.bossesKilled + " · вірусів: " + s.virusesKilled;
   var secretClicks = $("secretClicks");
   if (secretClicks) secretClicks.textContent = fmt(s.totalClicks);
 }
@@ -1134,7 +1182,7 @@ function categoryCaseBtn(label, kind, contents){
   var price = CASE_PRICES[kind];
   return caseBtn(label, price + " 🎟️", contents, "case", kind,
     'data-cost-tickets="' + price + '"',
-    " · не вистачає {n} 🎟️ — квитки дають бос, вірус і віхи (нижче)", false);
+    " · не вистачає {n} 🎟️ — квитки дають монстр, вірус і віхи (нижче)", false);
 }
 function petCopyNumber(pet){
   var same = s.pets.filter(function(p){ return p.defId === pet.defId; });
@@ -1201,11 +1249,11 @@ function panelHtml(){
   h += "</div>";
 
   h += '<div class="info-box"><p class="bold cyan">🎟️ Звідки беруться квитки:</p><ul>' +
-    "<li><span style=\"color:var(--text)\">👾 Бос</span> кожні " + BOSS_EVERY_CLICKS + " кліків → +1 🎟️ (кожен 5-й → +2 🎟️ і 🎫)</li>" +
-    "<li><span style=\"color:var(--text)\">🦠 Вірус</span> кожні " + VIRUS_EVERY_CLICKS + " кліків → гроші, кожен 3-й → +1 🎟️</li>" +
+    "<li><span style=\"color:var(--text)\">👾 Монстр</span> кожні " + BOSS_EVERY_CLICKS + " кліків → +1 🎟️ (кожен 5-й → +2 🎟️ і 🎫)</li>" +
+    "<li><span style=\"color:var(--text)\">🦠 Вірус</span> кожні " + VIRUS_EVERY_CLICKS + " кліків → гроші, кожен 3-й → +1 🎟️ (долається тільки твоїми влучаннями: " + virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) + " с)</li>" +
     "<li><span style=\"color:var(--text)\">⭐ Кожен 5-й рівень</span> → +1 🎟️, кожен 10-й → ще й 🎫</li>" +
     "<li><span style=\"color:var(--text)\">🔐 Секрети</span> за кліки: 777 → +2 🎟️, 5 000 → +5 🎟️, 10 000 → +5 🎟️</li>" +
-    "<li><span class=\"yellow\">🎫 Золотий квиток</span> не купується: кожен 5-й бос гарантовано, 8% шанс з інших босів, 3% з віруса, секрети й кожен 10-й рівень</li>" +
+    "<li><span class=\"yellow\">🎫 Золотий квиток</span> не купується: кожен 5-й монстр гарантовано, 8% шанс з інших монстрів, 3% з віруса, секрети й кожен 10-й рівень</li>" +
     "</ul></div>";
 
   h += '<details id="caseContents"><summary>Вміст кейсів: усі предмети</summary>';
@@ -1272,7 +1320,7 @@ function panelHtml(){
 
   h += '<h2>🐾 ПЕТИ <span class="small" style="font-weight:normal">(активних: ' + actives.length + "/" + s.petSlots +
     " слотів, усього петів: " + s.pets.length + ")</span></h2>";
-  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Сила й швидкість удару прокачуються окремо для кожного екземпляра, продаж — тільки з підтвердженням.</p>';
+  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Пети літають навколо й б’ють скін та монстра, але по вірусу влучити не можуть — вірус долаєш тільки сам. Сила й швидкість удару прокачуються окремо для кожного екземпляра, продаж — тільки з підтвердженням.</p>';
   if (s.petSlots < MAX_PET_SLOTS){
     h += '<button type="button" class="btn case" data-action="buy-slot" data-cost-money="' + slotCost(s.petSlots) +
       '" style="margin-bottom:8px" aria-label="Купити слот для пета за ' + fmt(slotCost(s.petSlots)) + ' грошей">' +
@@ -1284,7 +1332,7 @@ function panelHtml(){
     h += '<p class="small" style="margin-bottom:8px">Слотів максимум: ' + MAX_PET_SLOTS + ".</p>";
   }
   if (!s.pets.length){
-    h += '<p style="font-size:14px;color:var(--dim)">Поки порожньо. Перший пет — з кейса за 3 🎟️, квитки дає бос.</p>';
+    h += '<p style="font-size:14px;color:var(--dim)">Поки порожньо. Перший пет — з кейса за 3 🎟️, квитки дає монстр.</p>';
   } else {
     h += '<div class="col">' + s.pets.map(function(pet){
       var def = PETS[pet.defId];
@@ -1360,13 +1408,17 @@ function panelHtml(){
   h += '<details class="howto" id="howTo" style="margin-top:24px"><summary>❓ Як грати</summary><ul>' +
     "<li>Клікай по скіну — отримуй валюту й XP. Скін має міцність і тріскається; розбився — з’явиться випадковий зібраний, кращі частіше. Вручну скін не міняється!</li>" +
     "<li>Швидкі кліки тримають 🔥 комбо: +1% доходу за комбо, максимум +100%.</li>" +
-    "<li>👾 Бос кожні " + BOSS_EVERY_CLICKS + " кліків і БЕЗ таймера: він поступово краде твої гроші й лікується " +
-      Math.round(BOSS_HEAL_FRACTION * 100) + "% вкраденого. Встигни вбити, поки гроші не закінчилися, — перемога поверне вкрадене + нагороду. Гроші скінчилися або втік сам — бос забирає вкрадене.</li>" +
-    "<li>🦠 Вірус кожні " + VIRUS_EVERY_CLICKS + " кліків на " + VIRUS_TIME_SEC + " с — окремий об’єкт, який телепортується після кожного твого влучання. Не розбив — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
+    "<li>👾 Монстр кожні " + BOSS_EVERY_CLICKS + " кліків: він їсть твої гроші ПРОЦЕНТАМИ — " +
+      MONSTER_EAT_PCT_PER_SEC + "% від поточного балансу за секунду, і цей відсоток НЕ росте з часом бою, тож 100% він з'їсти не може. Лікується " +
+      Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого. Перемога поверне з'їдене + нагороду; монстр утече сам, щойно з'їсть " +
+      MONSTER_EAT_CAP_PCT + "% від суми на старті бою, або втечи ти кнопкою — тоді він забере з'їдене.</li>" +
+    "<li>🦠 Вірус кожні " + VIRUS_EVERY_CLICKS + " кліків. У нього немає HP: треба САМОМУ влучити по ньому " +
+      virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) +
+      " с (далі влучань треба більше, але й часу дається більше). Пети по вірусу не б'ють — тільки ти. Вірус телепортується після кожного влучання, меншає й ухиляється. Не встиг — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
     "<li>🎟️ Квитки — на категорійні кейси (скін 1, фон 2, валюта 2, пет 3) і кейси рівнів: 🎁 рідкісний 3, 💎 епічний 7.</li>" +
-    "<li>🎫 Золотий квиток не купується: кожен 5-й бос, рідкісні дропи, секрети. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
-    "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса, 🗝️ старий і 🔑 золотий ключ із босів. Кожен відкриває свій кейс у розділі «Ключі».</li>" +
-    "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10.</li>" +
+    "<li>🎫 Золотий квиток не купується: кожен 5-й монстр, рідкісні дропи, секрети. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
+    "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса, 🗝️ старий і 🔑 золотий ключ із монстрів. Кожен відкриває свій кейс у розділі «Ключі».</li>" +
+    "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10. Пети б'ють скін і монстра, але не вірус.</li>" +
     "<li>🖼️ Фони — живі сцени (місто, вулкан, сяйво…) із бонусом до доходу. 🍬 Валюти-предмети множать клік і світяться біля «+N».</li>" +
     "<li>Рівні дають +5% доходу кожен і 🧩 крихти; автоклік і пети заробляють самі, навіть офлайн (50%, до 8 годин).</li>" +
     "</ul></details>";
@@ -1595,11 +1647,11 @@ function resetGame(){
 }
 function fleeBoss(){
   if (!foe || foe.kind !== "boss") return;
-  var stolen = foe.stolen;
+  var eaten = foe.eaten || 0;
   s.clicksSinceBoss = Math.floor(BOSS_EVERY_CLICKS / 2);
   foe = null;
   renderedPetSig = null;
-  toast("🏃 Ти втік від боса. Він забрав вкрадені " + fmt(stolen) + " 💰, наступний бос — за 50 кліків.");
+  toast("🏃 Ти втік від монстра. Він забрав з'їдені " + fmt(eaten) + " 💰, наступний монстр — за 50 кліків.");
   if (s.soundOn) beep(220, 0.2);
   refreshArena();
   persist();
@@ -1656,7 +1708,38 @@ function handleClick(e){
   void inner.offsetWidth;
   inner.classList.add(foe ? "boss-hit" : "skin-hit");
 
-  if (foe){
+  if (foe && foe.kind === "virus"){
+    /* Вірус без HP: зараховується тільки саме влучання, сила кліку й крит не рахуються.
+       Пети тут не допомагають — тільки власні кліки гравця. */
+    foe.hitsDone += 1;
+    var xpV = applyXp(s, 2);
+    s = xpV.st; events = events.concat(xpV.events);
+    if (xpV.events.length) structural = true;
+    addParticle(x, y, "🎯 " + foe.hitsDone + "/" + foe.hitsNeeded, false);
+    if (s.soundOn) beep(620 + foe.hitsDone * 40, 0.06);
+    if (foe.hitsDone >= foe.hitsNeeded){
+      var resV = killFoe(s, foe);
+      s = resV.st;
+      events = resV.events.concat(events);
+      foe = null;
+      renderedPetSig = null;
+      structural = true;
+      if (s.soundOn){ beep(880, 0.15); setTimeout(function(){ beep(1320, 0.2); }, 120); }
+    } else {
+      /* ухиляння: телепорт щоразу далі, іноді — подвійний стрибок */
+      var minDist = 34 + Math.min(18, foe.hitsDone * 2);
+      foe.pos = randomVirusPos(foe.pos, minDist);
+      if (s.virusesKilled >= 2 && Math.random() < 0.3) foe.pos = randomVirusPos(foe.pos, minDist);
+      foe.teleports += 1;
+      if (foe.vx || foe.vy){
+        var ang2 = Math.random() * Math.PI * 2;
+        var spd = Math.hypot(foe.vx, foe.vy);
+        foe.vx = Math.cos(ang2) * spd;
+        foe.vy = Math.sin(ang2) * spd * 0.8;
+      }
+      if (s.soundOn) setTimeout(function(){ beep(980, 0.05); }, 40);
+    }
+  } else if (foe){
     foe.hp -= dmg;
     var xpRes = applyXp(s, 2);
     s = xpRes.st; events = events.concat(xpRes.events);
@@ -1671,11 +1754,6 @@ function handleClick(e){
       renderedPetSig = null;
       structural = true;
       if (s.soundOn){ beep(880, 0.15); setTimeout(function(){ beep(1320, 0.2); }, 120); }
-    } else if (foe.kind === "virus"){
-      foe.pos = randomVirusPos(foe.pos);
-      foe.teleports += 1;
-      renderedPetSig = null;
-      if (s.soundOn) setTimeout(function(){ beep(980, 0.05); }, 40);
     }
   } else {
     s.money += dmg;
@@ -1717,11 +1795,12 @@ function handleClick(e){
     renderedPetSig = null;
     var ticketText = spawn.rewardTickets > 0 ? " і +" + spawn.rewardTickets + " 🎟️" : "";
     toast(spawn.kind === "boss"
-      ? "👾 БОС! Таймера немає, але він краде ~" + fmt(spawn.stealRate) +
-        " 💰/с і лікується вкраденим. Вбий, поки гроші не закінчилися! Нагорода: повернення вкраденого + " +
-        fmt(spawn.rewardMoney) + " 💰" + ticketText
-      : "🦠 ВІРУС! Він телепортується після кожного влучання — встигни розбити за " + VIRUS_TIME_SEC +
-        " с! Нагорода: +" + fmt(spawn.rewardMoney) + " 💰" + ticketText);
+      ? "👾 МОНСТР! Він їсть " + MONSTER_EAT_PCT_PER_SEC + "% твого балансу за секунду (відсоток не росте) і лікується " +
+        Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого. Вбий його — поверне з'їдене + " +
+        fmt(spawn.rewardMoney) + " 💰" + ticketText + ". Утече сам, з'ївши " + MONSTER_EAT_CAP_PCT + "% від суми на старті."
+      : "🦠 ВІРУС! У нього немає HP і пети не допоможуть: влуч сам " + spawn.hitsNeeded + " разів за " +
+        spawn.timeTotal.toFixed(0) + " с — він телепортується й ухиляється після кожного влучання! Нагорода: +" +
+        fmt(spawn.rewardMoney) + " 💰" + ticketText);
     if (s.soundOn) beep(spawn.kind === "boss" ? 160 : 240, 0.25);
   }
   refreshArena();
@@ -1741,28 +1820,43 @@ function tick(){
 
   if (foe && foe.kind === "virus"){
     foe.timeLeft -= 0.1;
+    /* ухиляння: пізніші віруси ще й дрейфують по арені між телепортами */
+    if (foe.vx || foe.vy){
+      foe.pos.x += foe.vx * 0.1;
+      foe.pos.y += foe.vy * 0.1;
+      if (foe.pos.x < 14 || foe.pos.x > 86) foe.vx = -foe.vx;
+      if (foe.pos.y < 16 || foe.pos.y > 84) foe.vy = -foe.vy;
+      foe.pos.x = Math.max(14, Math.min(86, foe.pos.x));
+      foe.pos.y = Math.max(16, Math.min(84, foe.pos.y));
+    }
     if (foe.timeLeft <= 0){
       s.clicksSinceVirus = 0;
       s.virusPenaltyUntil = now + VIRUS_PENALTY_SEC * 1000;
       combo = 0;
-      events.push("🦠 Вірус заразив систему! Дохід ×0.5 і комбо скинуто на " + VIRUS_PENALTY_SEC + " с.");
+      events.push("🦠 Не встиг: влучань " + foe.hitsDone + "/" + foe.hitsNeeded +
+        " — вірус заразив систему! Дохід ×0.5 і комбо скинуто на " + VIRUS_PENALTY_SEC + " с.");
       foe = null;
       renderedPetSig = null;
       if (s.soundOn) beep(110, 0.3);
     }
   } else if (foe && foe.kind === "boss"){
     foe.age += 0.1;
-    if (foe.stolen < foe.stealCap && s.money > 0){
-      var steal = Math.min(s.money, foe.stealRate * 0.1, foe.stealCap - foe.stolen);
-      s.money -= steal;
-      foe.stolen += steal;
-      foe.hp = Math.min(foe.maxHp, foe.hp + steal * BOSS_HEAL_FRACTION);
+    /* Їсть фіксований відсоток від ПОТОЧНОГО балансу за секунду:
+       відсоток не росте, баланс не з'їдається до нуля миттєво. */
+    if (s.money > 0 && foe.eaten < foe.eatCap){
+      var bite = Math.min(s.money * MONSTER_EAT_PCT_PER_SEC / 100 * 0.1, foe.eatCap - foe.eaten);
+      s.money -= bite;
+      foe.eaten += bite;
+      var heal = Math.min(bite * MONSTER_HEAL_FRACTION, foe.healCap - foe.healedTotal, foe.maxHp - foe.hp);
+      if (heal > 0){
+        foe.hp += heal;
+        foe.healedTotal += heal;
+      }
     }
-    if (s.money <= 0.01 && foe.stolen > 0 && foe.age > 4){
-      s.money = Math.max(0, s.money);
+    if (foe.eatCap > 0 && foe.eaten >= foe.eatCap - 0.001){
       s.clicksSinceBoss = Math.floor(BOSS_EVERY_CLICKS / 2);
-      events.push("👾 Гроші закінчилися — бос утік із вкраденими " + fmt(foe.stolen) +
-        " 💰! Наступний прийде за 50 кліків. Прокачайся й повертайся.");
+      events.push("👾 Монстр наївся й утік із з'їденими " + fmt(foe.eaten) + " 💰 (" + MONSTER_EAT_CAP_PCT +
+        "% від суми на старті — більше він узяти не міг). Наступний прийде за 50 кліків.");
       foe = null;
       renderedPetSig = null;
       if (s.soundOn) beep(110, 0.3);
@@ -1781,11 +1875,14 @@ function tick(){
     var gain = petHitBase(pet) * bgMult(s) * levelMult(s) * penaltyMult(s, now);
     var damage = gain * 0.5;
     s.money += gain;
-    var target = (foe && foe.kind === "virus") ? foe.pos : { x:50, y:50 };
+    /* Пети не атакують вірусів: під час віруса вони тільки заробляють,
+       не роблять випадів і не зараховують влучань — вірус долає сам гравець. */
+    var virusActive = foe && foe.kind === "virus";
+    var target = { x:50, y:50 };
     var angle = (index / Math.max(1, actives.length)) * Math.PI * 2 - Math.PI / 2;
     addParticle(target.x + Math.cos(angle) * 20, target.y + Math.sin(angle) * 26,
       "+" + fmt(gain) + " " + s.activeCurrency, false);
-    var orbitEl = document.querySelector('[data-pet-uid="' + pet.uid + '"]');
+    var orbitEl = virusActive ? null : document.querySelector('[data-pet-uid="' + pet.uid + '"]');
     if (orbitEl){
       var innerEl = orbitEl.firstChild;
       var dx = parseFloat(orbitEl.getAttribute("data-dx"));
@@ -1798,7 +1895,9 @@ function tick(){
       }, 260);
     }
     if (s.soundOn) beep(520, 0.04);
-    if (foe){
+    if (virusActive){
+      /* жодної шкоди вірусу від петів */
+    } else if (foe){
       foe.hp -= damage;
       if (foe.hp <= 0){
         var res = killFoe(s, foe);
