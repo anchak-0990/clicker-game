@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>CLICKER — Anchak Games</title>
+<title>КЛІКЕР — Anchak Games</title>
 <style>
 :root{
   color-scheme:dark;
@@ -225,7 +225,7 @@ details.howto ul{list-style:disc;padding-left:20px;gap:6px;margin-top:8px}
       </button>
       <div id="particleLayer"></div>
     </div>
-    <div class="hint" id="clickHint">КЛІКАЙ І РОЗБИВАЙ СКІН!</div>
+    <div class="hint" id="clickHint">КЛІКАЙ І РОЗБИВАЙ ПРЕДМЕТ!</div>
     <div class="level">
       <div class="bold">⭐ РІВЕНЬ <span id="lvlNum">1</span> <span class="dim">|</span>
         <span class="accent">МНОЖНИК <span id="lvlMult">×1.00</span></span>
@@ -243,8 +243,8 @@ details.howto ul{list-style:disc;padding-left:20px;gap:6px;margin-top:8px}
 <script>
 "use strict";
 /* ============================================================
-   CLICKER — Anchak Games (статична версія для GitHub Pages)
-   Скіни розбиваються й самі міняються, кожен дубль пета —
+   КЛІКЕР — Anchak Games (статична версія для GitHub Pages)
+   Предмети розбиваються й самі міняються, кожен дубль пета —
    окремий екземпляр у слотах, вірус долається тільки власними
    влучаннями гравця (N влучань за T секунд, без HP), монстр
    їсть фіксований відсоток балансу за секунду й лікується
@@ -529,7 +529,7 @@ function applyXp(st, gain){
     if (next.level % 5 === 0){ next.tickets += 1; extra = " і +1 🎟️"; }
     if (next.level % 10 === 0){ next.goldenTickets += 1; extra += " і +1 🎫 золотий квиток"; }
     events.push("⭐ Рівень " + next.level + "! +" + fmt(reward) + " 💰" + extra +
-      ", +2 🧩 активному скіну. Множник рівня тепер ×" + (1 + 0.05 * (next.level - 1)).toFixed(2));
+      ", +2 🧩 активному предмету. Множник рівня тепер ×" + (1 + 0.05 * (next.level - 1)).toFixed(2));
   }
   return { st: next, events: events };
 }
@@ -551,7 +551,7 @@ function checkSecrets(st){
 }
 
 /* ---------- видача предмета з кейса ---------- */
-var CATEGORY_LABEL = { skin:"скін", pet:"пет", bg:"фон", currency:"валюта" };
+var CATEGORY_LABEL = { skin:"предмет", pet:"пет", bg:"фон", currency:"валюта" };
 function grantItem(st, category, rarity){
   var frags = DUP_FRAGMENTS[rarity];
   var next = clone(st);
@@ -561,10 +561,10 @@ function grantItem(st, category, rarity){
     var def = SKINS[id];
     if (next.unlockedSkins.indexOf(id) !== -1){
       next.fragments[id] = (next.fragments[id] || 0) + frags;
-      return { st: next, msg: "📦 Дублікат скіна: " + id + " " + def.name + " → +" + frags + " 🧩 крихт цього скіна" };
+      return { st: next, msg: "📦 Дублікат предмета: " + id + " " + def.name + " → +" + frags + " 🧩 крихт цього предмета" };
     }
     next.unlockedSkins.push(id);
-    return { st: next, msg: "🎉 Новий скін: " + id + " " + def.name + " (" + RARITY_LABEL[rarity] + ", ×" + def.mult +
+    return { st: next, msg: "🎉 Новий предмет: " + id + " " + def.name + " (" + RARITY_LABEL[rarity] + ", ×" + def.mult +
       ")! Сам з’явиться на арені після розбиття поточного (шанс " + skinSpawnChance(next, id) + "%)." };
   }
   if (category === "pet"){
@@ -586,7 +586,7 @@ function grantItem(st, category, rarity){
     var cdef = CURRENCIES[cid];
     if (next.unlockedCurrencies.indexOf(cid) !== -1){
       next.fragments[next.currentSkin] = (next.fragments[next.currentSkin] || 0) + frags;
-      return { st: next, msg: "📦 Дублікат валюти: " + cid + " " + cdef.name + " → +" + frags + " 🧩 крихт активному скіну" };
+      return { st: next, msg: "📦 Дублікат валюти: " + cid + " " + cdef.name + " → +" + frags + " 🧩 крихт активному предмету" };
     }
     next.unlockedCurrencies.push(cid);
     next.activeCurrency = cid;
@@ -598,7 +598,7 @@ function grantItem(st, category, rarity){
   var bdef = BACKGROUNDS[bid];
   if (next.unlockedBgs.indexOf(bid) !== -1){
     next.fragments[next.currentSkin] = (next.fragments[next.currentSkin] || 0) + frags;
-    return { st: next, msg: "📦 Дублікат фону «" + bdef.label + "» " + bdef.emoji + " → +" + frags + " 🧩 крихт активному скіну" };
+    return { st: next, msg: "📦 Дублікат фону «" + bdef.label + "» " + bdef.emoji + " → +" + frags + " 🧩 крихт активному предмету" };
   }
   next.unlockedBgs.push(bid);
   next.activeBg = bid;
@@ -974,7 +974,7 @@ function renderStatus(){
         '<div class="bold" id="comboText">🔥 КОМБО ×0</div>' +
         '<div class="bar combo"><div id="comboBar" style="width:0%"></div></div>' +
         '<div style="margin-top:8px;font-size:14px" id="skinLine"></div>' +
-        '<div class="bar skin" role="progressbar" aria-label="Міцність скіна" id="skinBarWrap"><div id="skinBar" style="width:100%"></div></div>' +
+        '<div class="bar skin" role="progressbar" aria-label="Міцність предмета" id="skinBarWrap"><div id="skinBar" style="width:100%"></div></div>' +
         '<div class="small" style="margin-top:6px" id="nextFoeLine"></div>';
     } else if (mode === "boss"){
       html =
@@ -1014,7 +1014,7 @@ function updateStatus(){
     var wrap = $("skinBarWrap");
     wrap.setAttribute("aria-valuenow", Math.ceil(s.skinHp));
     wrap.setAttribute("aria-valuemax", s.skinMaxHp);
-    $("nextFoeLine").textContent = "розбий скін — з’явиться випадковий зібраний · 👾 монстр через " +
+    $("nextFoeLine").textContent = "розбий предмет — з’явиться випадковий зібраний · 👾 монстр через " +
       (BOSS_EVERY_CLICKS - s.clicksSinceBoss) + " кліків · 🦠 вірус через " + (VIRUS_EVERY_CLICKS - s.clicksSinceVirus);
   } else {
     var bar = $("foeBar");
@@ -1051,7 +1051,7 @@ function updateStatus(){
   void now;
 }
 
-/* Пети завжди навколо центру (скін/монстр): по вірусу вони не б'ють і не ганяються за ним. */
+/* Пети завжди навколо центру (предмет/монстр): по вірусу вони не б'ють і не ганяються за ним. */
 function targetPos(){ return { x:50, y:50 }; }
 
 function renderPets(){
@@ -1109,7 +1109,7 @@ function renderTarget(){
     $("crack2").style.display = pct < 50 ? "" : "none";
     $("crack3a").style.display = pct < 25 ? "" : "none";
     $("crack3b").style.display = pct < 25 ? "" : "none";
-    $("clickHint").textContent = "КЛІКАЙ І РОЗБИВАЙ СКІН!";
+    $("clickHint").textContent = "КЛІКАЙ І РОЗБИВАЙ ПРЕДМЕТ!";
   }
 }
 
@@ -1128,7 +1128,7 @@ function updateHud(){
   $("incomeLine").innerHTML =
     'за клік: <span class="bold accent">+' + fmtRate(income * comboMult(combo)) + " " + s.activeCurrency + "</span>" +
     ' · пасивно: <span class="bold accent">' + fmtRate(idle) + " " + s.activeCurrency + "/с</span>" +
-    '<span class="formula">сила ' + clickPower(s) + " × скін ×" + skinMult(s) +
+    '<span class="formula">сила ' + clickPower(s) + " × предмет ×" + skinMult(s) +
     " × прокачка ×" + skinLevelMult(s, s.currentSkin).toFixed(2) +
     " × валюта ×" + currencyMult(s) + " × фон ×" + bgMult(s) +
     " × рівень ×" + levelMult(s).toFixed(2) + " × комбо ×" + comboMult(combo).toFixed(2) +
@@ -1146,7 +1146,7 @@ function updateHud(){
   soundBtn.setAttribute("aria-label", s.soundOn ? "Вимкнути звук" : "Увімкнути звук");
   var stats = $("panelStats");
   if (stats) stats.textContent = "Anchak Games · кліків: " + fmt(s.totalClicks) +
-    " · розбито скінів: " + fmt(s.totalBreaks) + " · монстрів: " + s.bossesKilled + " · вірусів: " + s.virusesKilled;
+    " · розбито предметів: " + fmt(s.totalBreaks) + " · монстрів: " + s.bossesKilled + " · вірусів: " + s.virusesKilled;
   var secretClicks = $("secretClicks");
   if (secretClicks) secretClicks.textContent = fmt(s.totalClicks);
 }
@@ -1209,7 +1209,7 @@ function panelHtml(){
     if (s.secretsFound.indexOf(SECRETS[i].clicks) === -1){ nextSecret = SECRETS[i]; break; }
   }
   var h = "";
-  h += "<h1>🖱️ CLICKER</h1>";
+  h += "<h1>🖱️ КЛІКЕР</h1>";
   h += '<p class="small" id="panelStats"></p>';
 
   h += '<h2>🛒 МАГАЗИН</h2><div class="col">';
@@ -1232,7 +1232,7 @@ function panelHtml(){
   h += '<h2 class="cyan">📦 КЕЙСИ</h2>';
   h += '<p class="small" style="margin-bottom:8px">Категорійні кейси за квитки 🎟️: звичайне 55% · рідкісне 28% · епічне 12% · легендарне 5%. Дублікат пета додається окремим екземпляром у колекцію, решти — дає 🧩 крихти.</p>';
   h += '<div class="col">';
-  h += categoryCaseBtn("👕 Кейс скіна", "skin", "скін випадкової рідкості за шансами вище");
+  h += categoryCaseBtn("🧰 Кейс предмета", "skin", "предмет випадкової рідкості за шансами вище");
   h += categoryCaseBtn("🐾 Кейс пета", "pet", "пет; дублікат стане окремим петом для слота");
   h += categoryCaseBtn("🖼️ Кейс фону", "bg", "фон-сцена з бонусом до доходу");
   h += categoryCaseBtn("🍬 Кейс валюти", "currency", "валюта-предмет із бонусом до кліку");
@@ -1257,7 +1257,7 @@ function panelHtml(){
     "</ul></div>";
 
   h += '<details id="caseContents"><summary>Вміст кейсів: усі предмети</summary>';
-  h += '<p class="dhead">👕 Скіни</p><ul>' + SKIN_IDS.filter(function(id){ return id !== "🔒"; }).map(function(id){
+  h += '<p class="dhead">🧰 Предмети</p><ul>' + SKIN_IDS.filter(function(id){ return id !== "🔒"; }).map(function(id){
     var d = SKINS[id];
     return "<li>" + id + " " + d.name + " — ×" + d.mult + " " + raritySpan(d.rarity) + "</li>";
   }).join("") + "</ul>";
@@ -1292,8 +1292,8 @@ function panelHtml(){
       "</div>";
   }).join("") + "</div>";
 
-  h += "<h2>🎒 СКІНИ</h2>";
-  h += '<p class="small" style="margin-bottom:8px">Скін не можна міняти вручну: розбий поточний кліками й ударами петів — і випадково з’явиться інший зібраний (кращі — частіше). Розбиття дає гроші, 🧩 крихти й +8 XP. Крихтами прокачуй скіни: +25% за рівень.</p>';
+  h += "<h2>🎒 ПРЕДМЕТИ</h2>";
+  h += '<p class="small" style="margin-bottom:8px">Предмет не можна міняти вручну: розбий поточний кліками й ударами петів — і випадково з’явиться інший зібраний (кращі — частіше). Розбиття дає гроші, 🧩 крихти й +8 XP. Крихтами прокачуй предмети: +25% за рівень.</p>';
   h += '<div class="col">' + SKIN_IDS.map(function(id){
     var def = SKINS[id];
     var unlocked = s.unlockedSkins.indexOf(id) !== -1;
@@ -1313,14 +1313,14 @@ function panelHtml(){
       (unlocked
         ? '<button type="button" class="mini-btn upgrade" data-action="upgrade-skin" data-id="' + id +
           '" data-frag-id="' + id + '" data-frag-cost="' + cost + '"' +
-          ' aria-label="Прокачати скін ' + def.name + " за " + cost + ' крихт">⬆️ ' + cost + " 🧩</button>"
+          ' aria-label="Прокачати предмет ' + def.name + " за " + cost + ' крихт">⬆️ ' + cost + " 🧩</button>"
         : "") +
       "</div>";
   }).join("") + "</div>";
 
   h += '<h2>🐾 ПЕТИ <span class="small" style="font-weight:normal">(активних: ' + actives.length + "/" + s.petSlots +
     " слотів, усього петів: " + s.pets.length + ")</span></h2>";
-  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Пети літають навколо й б’ють скін та монстра, але по вірусу влучити не можуть — вірус долаєш тільки сам. Сила й швидкість удару прокачуються окремо для кожного екземпляра, продаж — тільки з підтвердженням.</p>';
+  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Пети літають навколо й б’ють предмет та монстра, але по вірусу влучити не можуть — вірус долаєш тільки сам. Сила й швидкість удару прокачуються окремо для кожного екземпляра, продаж — тільки з підтвердженням.</p>';
   if (s.petSlots < MAX_PET_SLOTS){
     h += '<button type="button" class="btn case" data-action="buy-slot" data-cost-money="' + slotCost(s.petSlots) +
       '" style="margin-bottom:8px" aria-label="Купити слот для пета за ' + fmt(slotCost(s.petSlots)) + ' грошей">' +
@@ -1406,7 +1406,7 @@ function panelHtml(){
   }).join("") + "</ul></div>";
 
   h += '<details class="howto" id="howTo" style="margin-top:24px"><summary>❓ Як грати</summary><ul>' +
-    "<li>Клікай по скіну — отримуй валюту й XP. Скін має міцність і тріскається; розбився — з’явиться випадковий зібраний, кращі частіше. Вручну скін не міняється!</li>" +
+    "<li>Клікай по предмету — отримуй валюту й XP. Предмет має міцність і тріскається; розбився — з’явиться випадковий зібраний, кращі частіше. Вручну предмет не міняється!</li>" +
     "<li>Швидкі кліки тримають 🔥 комбо: +1% доходу за комбо, максимум +100%.</li>" +
     "<li>👾 Монстр кожні " + BOSS_EVERY_CLICKS + " кліків: він їсть твої гроші ПРОЦЕНТАМИ — " +
       MONSTER_EAT_PCT_PER_SEC + "% від поточного балансу за секунду, і цей відсоток НЕ росте з часом бою, тож 100% він з'їсти не може. Лікується " +
@@ -1415,10 +1415,10 @@ function panelHtml(){
     "<li>🦠 Вірус кожні " + VIRUS_EVERY_CLICKS + " кліків. У нього немає HP: треба САМОМУ влучити по ньому " +
       virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) +
       " с (далі влучань треба більше, але й часу дається більше). Пети по вірусу не б'ють — тільки ти. Вірус телепортується після кожного влучання, меншає й ухиляється. Не встиг — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
-    "<li>🎟️ Квитки — на категорійні кейси (скін 1, фон 2, валюта 2, пет 3) і кейси рівнів: 🎁 рідкісний 3, 💎 епічний 7.</li>" +
+    "<li>🎟️ Квитки — на категорійні кейси (предмет 1, фон 2, валюта 2, пет 3) і кейси рівнів: 🎁 рідкісний 3, 💎 епічний 7.</li>" +
     "<li>🎫 Золотий квиток не купується: кожен 5-й монстр, рідкісні дропи, секрети. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
     "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса, 🗝️ старий і 🔑 золотий ключ із монстрів. Кожен відкриває свій кейс у розділі «Ключі».</li>" +
-    "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10. Пети б'ють скін і монстра, але не вірус.</li>" +
+    "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10. Пети б'ють предмет і монстра, але не вірус.</li>" +
     "<li>🖼️ Фони — живі сцени (місто, вулкан, сяйво…) із бонусом до доходу. 🍬 Валюти-предмети множать клік і світяться біля «+N».</li>" +
     "<li>Рівні дають +5% доходу кожен і 🧩 крихти; автоклік і пети заробляють самі, навіть офлайн (50%, до 8 годин).</li>" +
     "</ul></details>";
@@ -1539,7 +1539,7 @@ function openTierCase(kind){
     var moneyGain = Math.ceil(rawClickIncome(s) * 25 + 100);
     s.money += moneyGain;
     s.fragments[s.currentSkin] = (s.fragments[s.currentSkin] || 0) + 5;
-    msgs.push("📎 Бонусний кейс: +" + fmt(moneyGain) + " 💰 і +5 🧩 крихт активному скіну");
+    msgs.push("📎 Бонусний кейс: +" + fmt(moneyGain) + " 💰 і +5 🧩 крихт активному предмету");
     if (Math.random() < 0.3){ s.tickets += 1; msgs.push("🎟️ Усередині ще й квиток! +1 🎟️"); }
   } else {
     var category = pick(["skin", "pet", "bg", "currency"]);
@@ -1554,7 +1554,7 @@ function openTierCase(kind){
     if (kind === "mystic" || kind === "goldenMystic"){
       var frags = kind === "goldenMystic" ? 15 : 10;
       s.fragments[s.currentSkin] = (s.fragments[s.currentSkin] || 0) + frags;
-      msgs.push("🧩 Ще +" + frags + " крихт активному скіну");
+      msgs.push("🧩 Ще +" + frags + " крихт активному предмету");
     }
     if (kind === "goldenMystic" && Math.random() < 0.2){
       s.goldenTickets += 1;
@@ -1684,7 +1684,7 @@ function showSellModal(pet){
 function showResetModal(){
   showModal('<div class="modal danger" role="dialog" aria-label="Скинути прогрес">' +
     '<div class="big">⚠️</div><h2>Скинути весь прогрес?</h2>' +
-    "<p>Гроші, квитки, золоті квитки, ключі, рівень, скіни, пети, валюти й фони зникнуть назавжди. Скасувати не можна.</p>" +
+    "<p>Гроші, квитки, золоті квитки, ключі, рівень, предмети, пети, валюти й фони зникнуть назавжди. Скасувати не можна.</p>" +
     '<div class="actions"><button type="button" class="btn-ghost" data-modal="close">Скасувати</button>' +
     '<button type="button" class="btn-red" data-modal="reset-confirm">Так, скинути</button></div></div>');
 }
