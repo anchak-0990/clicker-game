@@ -1,1 +1,1902 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>CLICKER — Anchak Games</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#050709; --surface:#0b0f12; --surface2:#10161b;
+  --text:#dce5e9; --dim:#8a979e; --border:#222b31;
+  --accent:#00ff41; --on-accent:#02140a; --yellow:#ffd83d;
+  --cyan:#00eaff; --red:#ff3131; --rare:#4da3ff; --epic:#b85cff; --legend:#ff9d21;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"Courier New",ui-monospace,SFMono-Regular,monospace;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;min-height:36px;cursor:pointer;background:none;border:none;color:inherit}
+button:disabled{cursor:not-allowed}
+a{color:var(--cyan)}
+h1{font-size:20px;margin:0}
+h2{font-size:16px;margin:24px 0 8px}
+h3{font-size:15px;margin:16px 0 8px}
+p{margin:0}
+ul{margin:0}
+.small{font-size:12px;color:var(--dim)}
+.dim{color:var(--dim)}
+.yellow{color:var(--yellow)} .cyan{color:var(--cyan)} .accent{color:var(--accent)} .red{color:var(--red)}
+.bold{font-weight:bold}
+.layout{display:grid;max-width:1152px;margin:0 auto}
+@media(min-width:1024px){
+  .layout{grid-template-columns:minmax(0,2fr) minmax(340px,1fr)}
+}
+/* ---------- арена ---------- */
+.arena{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;min-height:68svh;padding:16px 16px 20px}
+@media(min-width:1024px){.arena{position:sticky;top:0;height:100vh}}
+.scene{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.scene>*{position:absolute}
+.arena>*{position:relative;z-index:10}
+.toprow{display:flex;width:100%;max-width:448px;justify-content:space-between;align-items:center;gap:8px}
+.catalog-link{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.6);font-size:13px;font-weight:bold;text-decoration:none}
+.sound-btn{border:1px solid var(--border);background:rgba(0,0,0,.4);border-radius:8px;padding:6px 12px;font-size:16px}
+.hud{width:100%;max-width:448px;margin-top:8px;border-radius:8px;background:rgba(0,0,0,.65);padding:6px 10px;font-size:18px;font-weight:bold;backdrop-filter:blur(2px)}
+@media(min-width:640px){.hud{font-size:20px}}
+.hud .keys-line{display:block;margin-top:2px;font-size:12px;font-weight:normal;color:var(--dim)}
+.income{margin-top:4px;border-radius:8px;background:rgba(0,0,0,.6);padding:4px 10px;text-align:center;font-size:14px;color:var(--dim);backdrop-filter:blur(2px)}
+.income .formula{display:block;margin-top:2px;font-size:12px}
+.status{margin-top:8px;width:100%;max-width:448px;border-radius:8px;background:rgba(0,0,0,.62);padding:8px 12px;text-align:center;backdrop-filter:blur(2px)}
+.bar{margin:6px auto 0;height:10px;width:100%;overflow:hidden;border-radius:999px;border:1px solid var(--border);background:rgba(0,0,0,.6)}
+.bar>div{height:100%;transition:width .1s linear}
+.bar.combo>div{background:var(--yellow)}
+.bar.skin{border-color:var(--cyan)} .bar.skin>div{background:var(--cyan)}
+.bar.boss{height:16px;border-color:var(--red)} .bar.boss>div{background:var(--red)}
+.bar.virus{height:16px;border-color:var(--epic)} .bar.virus>div{background:var(--epic)}
+.bar.xp{height:12px;border-color:var(--accent);background:#001a05} .bar.xp>div{background:var(--accent)}
+.flee-btn{margin-top:6px;border:1px solid var(--red);background:rgba(0,0,0,.5);border-radius:8px;padding:4px 12px;font-size:12px;font-weight:bold;color:var(--red)}
+.zone{position:relative;width:100%;flex:1;min-height:300px}
+.pet-orbit{position:absolute;z-index:10;pointer-events:none;font-size:36px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 8px rgba(0,234,255,.5));transition:left .25s ease-out,top .25s ease-out}
+.pet-orbit.small{font-size:30px}
+.pet-orbit>span{display:inline-block}
+.target{position:absolute;z-index:20;user-select:none;border-radius:999px;padding:16px;font-size:120px;line-height:1;transform:translate(-50%,-50%);touch-action:manipulation;transition:transform .075s}
+@media(min-width:640px){.target{font-size:150px}}
+.target:active{transform:translate(-50%,-50%) scale(.85)}
+.target.virus{font-size:84px;padding:12px}
+.target .inner{position:relative;display:inline-block}
+.cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))}
+.break-layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.break-layer>span{position:absolute}
+.particle{position:absolute;z-index:30;pointer-events:none;font-weight:bold;font-size:20px;color:var(--accent);text-shadow:0 0 8px rgba(0,0,0,.9);animation:float-up .85s ease-out forwards;white-space:nowrap}
+.particle.crit{font-size:30px;color:var(--yellow)}
+.hint{border-radius:4px;background:rgba(0,0,0,.6);padding:2px 8px;font-size:12px;letter-spacing:.15em;color:var(--dim)}
+.level{margin-top:12px;width:100%;max-width:448px;border-radius:8px;background:rgba(0,0,0,.7);padding:8px 12px;text-align:center;backdrop-filter:blur(2px)}
+/* ---------- панель ---------- */
+.panel{border-top:1px solid var(--border);background:var(--surface);padding:16px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:1024px){.panel{height:100vh;overflow-y:auto;border-left:1px solid var(--border);border-top:none}}
+.panel h1{color:var(--accent)}
+.col{display:flex;flex-direction:column;gap:8px}
+.btn{width:100%;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--dim);padding:10px 12px;text-align:left;opacity:.75}
+.btn .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.btn .name{font-weight:bold}
+.btn .price{font-weight:bold;white-space:nowrap}
+.btn .desc{display:block;margin-top:2px;font-size:12px;font-weight:normal;color:var(--dim)}
+.btn .missing{color:var(--red)}
+.btn.afford{opacity:1;color:var(--text)}
+.btn.shop.afford{border-color:var(--accent);background:var(--surface2)}
+.btn.shop.afford .price{color:var(--yellow)}
+.btn.case{font-weight:bold}
+.btn.case.afford{border-color:var(--cyan);background:var(--surface2)}
+.btn.case.afford .price{color:var(--cyan)}
+.btn.case.golden.afford{border-color:var(--yellow);background:#221a05;box-shadow:0 0 14px rgba(255,216,61,.35)}
+.btn.case.golden.afford .price{color:var(--yellow)}
+.info-box{margin-top:12px;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;font-size:14px}
+.info-box ul{margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim)}
+details{margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--dim)}
+details summary{cursor:pointer;font-weight:bold;color:var(--text);min-height:36px;display:flex;align-items:center}
+details .dhead{margin-top:8px;font-weight:bold;color:var(--text)}
+details ul{margin-top:4px;list-style:none;padding:0;display:flex;flex-direction:column;gap:2px}
+details.howto{font-size:14px}
+details.howto ul{list-style:disc;padding-left:20px;gap:6px;margin-top:8px}
+.card{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px 12px}
+.card.active{border-color:var(--accent);background:var(--surface2)}
+.card.active-yellow{border-color:var(--yellow);background:var(--surface2)}
+.card.active-cyan{border-color:var(--cyan);background:var(--surface2)}
+.card.locked{opacity:.5}
+.card .emoji{font-size:30px}
+.card .info{flex:1;min-width:0;font-size:14px}
+.card .info .sub{display:block;font-size:12px;color:var(--dim)}
+.mini-btn{border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:bold;color:var(--text);white-space:nowrap}
+.mini-btn:disabled{color:var(--dim);opacity:.7}
+.mini-btn.upgrade{border-color:var(--accent);color:var(--accent)}
+.mini-btn.upgrade:disabled{border-color:var(--border);color:var(--dim)}
+.mini-btn.on{border-color:var(--cyan);color:var(--cyan)}
+.pet-card{border:1px solid var(--border);border-radius:8px;padding:8px 12px}
+.pet-card.active{border-color:var(--cyan);background:var(--surface2)}
+.pet-head{display:flex;align-items:center;gap:8px}
+.pet-actions{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.pet-actions .mini-btn{font-size:12px;padding:6px 10px}
+.pet-actions .sell{color:var(--yellow)}
+.key-card{border:1px solid var(--border);border-radius:8px;padding:10px 12px;opacity:.85}
+.key-card.has{border-color:var(--yellow);background:#1d1706;opacity:1}
+.key-head{display:flex;align-items:center;gap:8px}
+.key-card .btn{margin-top:8px}
+.bg-thumb{position:relative;height:44px;width:56px;flex-shrink:0;overflow:hidden;border-radius:6px;border:1px solid var(--border)}
+.bg-thumb .scaled{position:absolute;left:0;top:0;width:360px;height:280px;transform:scale(.155);transform-origin:top left}
+.bg-thumb .locked-mark{display:flex;height:100%;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-size:18px}
+.secret-box{border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px}
+.secret-box ul{margin-top:8px;list-style:none;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--dim)}
+.secret-box li.done{color:var(--accent)}
+.footer-btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 24px}
+.reset-btn{border:1px solid var(--red);border-radius:8px;padding:8px 16px;font-weight:bold;color:var(--red)}
+.download-btn{border:1px solid var(--cyan);border-radius:8px;padding:8px 16px;font-weight:bold;color:var(--cyan)}
+/* тости й модалки */
+.toasts{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:none}
+.toast{max-width:448px;border:1px solid var(--accent);background:rgba(0,0,0,.9);border-radius:8px;padding:10px 16px;text-align:center;font-size:14px;font-weight:bold;box-shadow:0 0 18px rgba(0,255,65,.35);animation:toast-in .2s ease-out}
+.modal-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);padding:0 16px}
+.modal{width:100%;max-width:384px;border-radius:12px;border:1px solid var(--accent);background:var(--surface);padding:20px;text-align:center}
+.modal.warn{border-color:var(--yellow)} .modal.danger{border-color:var(--red)}
+.modal .big{font-size:48px}
+.modal h2{margin:8px 0 0;font-size:18px}
+.modal p{margin-top:4px;font-size:14px;color:var(--dim)}
+.modal .actions{margin-top:16px;display:flex;gap:8px}
+.modal .actions button{flex:1;border-radius:8px;padding:10px 16px;font-weight:bold}
+.btn-ghost{border:1px solid var(--border);color:var(--text)}
+.btn-accent{background:var(--accent);color:var(--on-accent);width:100%}
+.btn-yellow{background:var(--yellow);color:#000}
+.btn-red{background:var(--red);color:#fff}
+/* анімації */
+@keyframes float-up{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1.15)}}
+@keyframes boss-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px) rotate(-2deg)}75%{transform:translateX(6px) rotate(2deg)}}
+.boss-hit{animation:boss-shake .18s ease-in-out}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes glow-pulse{0%,100%{box-shadow:0 0 0 1px var(--accent),0 0 14px rgba(0,255,65,.35)}50%{box-shadow:0 0 0 1px var(--accent),0 0 26px rgba(0,255,65,.65)}}
+.can-upgrade{animation:glow-pulse 1.6s ease-in-out infinite}
+@keyframes skin-hit{0%{transform:scale(.92) rotate(-1.5deg)}100%{transform:scale(1) rotate(0)}}
+.skin-hit{animation:skin-hit .14s ease-out}
+@keyframes shard-left{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(-78px,42px) rotate(-42deg)}}
+@keyframes shard-right{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(78px,42px) rotate(42deg)}}
+@keyframes shard-burst{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(1.7)}}
+.shard-left{animation:shard-left .65s ease-out forwards}
+.shard-right{animation:shard-right .65s ease-out forwards}
+.shard-burst{animation:shard-burst .5s ease-out forwards;font-size:60px}
+@keyframes pet-fly{0%,100%{transform:translate(0,0)}25%{transform:translate(4px,-8px)}50%{transform:translate(0,-12px)}75%{transform:translate(-4px,-6px)}}
+.pet-fly{animation:pet-fly 2.6s ease-in-out infinite}
+.pet-lunge{transition:transform .16s ease-out}
+@keyframes foe-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.foe-pulse{animation:foe-pulse .7s ease-in-out infinite;display:inline-block}
+@keyframes matrix-fall{0%{transform:translateY(-55%);opacity:.9}100%{transform:translateY(55%);opacity:.25}}
+.matrix-fall{animation:matrix-fall 9s linear infinite alternate}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.twinkle{animation:twinkle 2.8s ease-in-out infinite}
+@keyframes drift-x{0%{transform:translateX(-14px)}100%{transform:translateX(26px)}}
+.drift-x{animation:drift-x 9s ease-in-out infinite alternate}
+@keyframes wave-x{0%{transform:translateX(-22px)}100%{transform:translateX(0)}}
+.wave-x{animation:wave-x 4.5s ease-in-out infinite alternate}
+@keyframes aurora-band{0%{transform:translateX(-4%) skewX(-8deg);opacity:.75}50%{transform:translateX(4%) skewX(6deg);opacity:1}100%{transform:translateX(-4%) skewX(-8deg);opacity:.75}}
+.aurora-band{animation:aurora-band 9s ease-in-out infinite}
+@keyframes ember-rise{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-190px) translateX(18px);opacity:0}}
+.ember-rise{animation:ember-rise 4s ease-out infinite}
+@keyframes glow-soft{0%,100%{opacity:.65}50%{opacity:1}}
+.glow-soft{animation:glow-soft 2.6s ease-in-out infinite}
+@keyframes teleport-pop{0%{opacity:.2;filter:drop-shadow(0 0 44px rgba(184,92,255,1)) brightness(2.2)}100%{opacity:1}}
+.teleport-pop{animation:teleport-pop .22s ease-out}
+@keyframes steal-pulse{0%,100%{opacity:1}50%{opacity:.55}}
+.steal-pulse{animation:steal-pulse 1.1s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){
+  .particle,.boss-hit,.toast,.can-upgrade,.skin-hit,.shard-left,.shard-right,.shard-burst,
+  .pet-fly,.foe-pulse,.matrix-fall,.twinkle,.drift-x,.wave-x,.aurora-band,.ember-rise,
+  .glow-soft,.teleport-pop,.steal-pulse{animation:none}
+  .pet-lunge{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <main class="arena" id="arena">
+    <div id="sceneHost"></div>
+    <div class="toprow">
+      <a class="catalog-link" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
+      <button type="button" class="sound-btn" id="soundBtn" aria-label="Вимкнути звук">🔊</button>
+    </div>
+    <div class="hud" title="Гроші · квитки 🎟️ · золоті квитки 🎫 · ключі · крихти 🧩">
+      <span class="yellow" id="hudMoney">💰 0</span>
+      <span class="cyan" id="hudTickets">🎟️ 0</span>
+      <span class="dim" id="hudGolden">🎫 0</span>
+      <span class="keys-line" id="hudKeys">📎 0 · 🗝️ 0 · 🔑 0 · 🧩 0</span>
+    </div>
+    <div class="income" id="incomeLine"></div>
+    <div class="status" id="statusPanel"></div>
+    <div class="zone" id="zone">
+      <div id="petLayer"></div>
+      <button type="button" class="target" id="targetBtn" aria-label="Клікати" style="left:50%;top:50%">
+        <span class="inner" id="targetInner">
+          <span id="targetEmoji">🔒</span>
+          <svg class="cracks" id="cracks" viewBox="0 0 100 100" aria-hidden="true" style="display:none">
+            <polyline id="crack1" points="50,8 44,30 56,44 47,62" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2.5"/>
+            <polyline id="crack2" points="18,38 36,46 30,64 44,76" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5" style="display:none"/>
+            <polyline id="crack3a" points="82,30 66,44 76,60 60,78" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3" style="display:none"/>
+            <polyline id="crack3b" points="50,62 52,82 42,94" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3" style="display:none"/>
+          </svg>
+        </span>
+        <span class="break-layer" id="breakLayer"></span>
+      </button>
+      <div id="particleLayer"></div>
+    </div>
+    <div class="hint" id="clickHint">КЛІКАЙ І РОЗБИВАЙ СКІН!</div>
+    <div class="level">
+      <div class="bold">⭐ РІВЕНЬ <span id="lvlNum">1</span> <span class="dim">|</span>
+        <span class="accent">МНОЖНИК <span id="lvlMult">×1.00</span></span>
+        <span class="small" style="display:block;font-weight:normal">кожен рівень: +5% до всього доходу</span>
+      </div>
+      <div class="bar xp" role="progressbar" aria-label="Прогрес рівня" id="xpBarWrap"><div id="xpBar" style="width:0%"></div></div>
+      <div class="small" style="margin-top:4px" id="xpText">XP: 0 / 50 · клік = +1 XP</div>
+    </div>
+  </main>
+  <aside class="panel" id="panel"></aside>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="modalRoot"></div>
 
+<script>
+"use strict";
+/* ============================================================
+   CLICKER — Anchak Games (статична версія для GitHub Pages)
+   Скіни розбиваються й самі міняються, кожен дубль пета —
+   окремий екземпляр у слотах, вірус телепортується, бос без
+   таймера краде гроші й лікується ними, кейси рівнів,
+   золоті квитки 🎫 і ключі-предмети 📎🗝️🔑.
+   Прогрес зберігається в localStorage браузера.
+   ============================================================ */
+
+var RARITY_LABEL = { common:"звичайний", rare:"рідкісний", epic:"епічний", legend:"легендарний", secret:"секретний" };
+var RARITY_COLOR = { common:"var(--dim)", rare:"var(--rare)", epic:"var(--epic)", legend:"var(--legend)", secret:"#ff5ca8" };
+var RARITY_CHANCES = [
+  { rarity:"common", chance:55 }, { rarity:"rare", chance:28 },
+  { rarity:"epic", chance:12 }, { rarity:"legend", chance:5 }
+];
+var DUP_FRAGMENTS = { common:3, rare:5, epic:8, legend:12, secret:20 };
+
+var SKINS = {
+  "🔒":{ name:"Замок", mult:1, rarity:"common" },
+  "🧱":{ name:"Цегла", mult:1.3, rarity:"common" },
+  "📦":{ name:"Коробка", mult:1.6, rarity:"common" },
+  "🛡️":{ name:"Щит", mult:2, rarity:"common" },
+  "💼":{ name:"Портфель", mult:2.5, rarity:"rare" },
+  "💳":{ name:"Картка", mult:3.2, rarity:"rare" },
+  "🧲":{ name:"Магніт", mult:3.8, rarity:"rare" },
+  "🏦":{ name:"Банк", mult:4, rarity:"epic" },
+  "🔮":{ name:"Кришталева куля", mult:5.5, rarity:"epic" },
+  "🚀":{ name:"Ракета", mult:6.5, rarity:"epic" },
+  "💎":{ name:"Алмаз", mult:7, rarity:"legend" },
+  "👑":{ name:"Корона", mult:12, rarity:"legend" },
+  "🏆":{ name:"Кубок", mult:15, rarity:"legend" },
+  "🧿":{ name:"Оберіг", mult:20, rarity:"secret" },
+  "🌌":{ name:"Галактика", mult:28, rarity:"secret" }
+};
+var SKIN_IDS = Object.keys(SKINS);
+var SKIN_DURABILITY = { common:45, rare:60, epic:80, legend:105, secret:130 };
+var SKIN_BREAK_FRAGMENTS = { common:2, rare:3, epic:5, legend:8, secret:12 };
+
+var PETS = {
+  "🛸":{ name:"Дрон", income:2, rarity:"common", interval:2 },
+  "🐭":{ name:"Миша", income:3.5, rarity:"common", interval:1.8 },
+  "🐢":{ name:"Черепаха", income:5, rarity:"common", interval:4 },
+  "🐱":{ name:"Кіт", income:6, rarity:"rare", interval:2.5 },
+  "🦊":{ name:"Лис", income:10, rarity:"rare", interval:2.2 },
+  "🐙":{ name:"Восьминіг", income:14, rarity:"rare", interval:2.8 },
+  "🦉":{ name:"Сова", income:18, rarity:"epic", interval:3 },
+  "🐦‍🔥":{ name:"Фенікс", income:32, rarity:"epic", interval:2.2 },
+  "🦄":{ name:"Єдиноріг", income:45, rarity:"epic", interval:2.6 },
+  "🐉":{ name:"Дракон", income:60, rarity:"legend", interval:3.5 },
+  "🦖":{ name:"Тиранозавр", income:95, rarity:"legend", interval:3.2 },
+  "🐲":{ name:"Древній дракон", income:150, rarity:"secret", interval:2.8 },
+  "👽":{ name:"Прибулець", income:220, rarity:"secret", interval:2.4 }
+};
+var PET_IDS = Object.keys(PETS);
+var MAX_PET_SLOTS = 8;
+function slotCost(slots){ return 500 * Math.pow(10, slots - 1); }
+var petUidCounter = 0;
+function newPet(defId, active){
+  return { uid:"p"+Date.now().toString(36)+"-"+(petUidCounter++).toString(36)+"-"+Math.floor(Math.random()*1e6).toString(36),
+           defId:defId, powerLvl:0, speedLvl:0, active:active };
+}
+
+var CURRENCIES = {
+  "💰":{ name:"Гроші", mult:1, rarity:"common" },
+  "🍬":{ name:"Цукерки", mult:1.1, rarity:"common" },
+  "🍪":{ name:"Печиво", mult:1.2, rarity:"common" },
+  "🪙":{ name:"Монети", mult:1.35, rarity:"rare" },
+  "🍓":{ name:"Полуниця", mult:1.45, rarity:"rare" },
+  "🥟":{ name:"Вареники", mult:1.5, rarity:"rare" },
+  "🍫":{ name:"Шоколад", mult:1.65, rarity:"rare" },
+  "🍩":{ name:"Пончики", mult:1.8, rarity:"epic" },
+  "🍕":{ name:"Піца", mult:2.1, rarity:"epic" },
+  "🧁":{ name:"Капкейки", mult:2.3, rarity:"epic" },
+  "⭐":{ name:"Зірки", mult:2.6, rarity:"legend" },
+  "💠":{ name:"Кристали", mult:3.4, rarity:"secret" }
+};
+var CURRENCY_IDS = Object.keys(CURRENCIES);
+
+var BACKGROUNDS = {
+  Default:{ label:"Термінал", emoji:"💻", css:"radial-gradient(circle at 50% 40%, #0a1410 0%, #050709 75%)", mult:1, rarity:"common" },
+  Sunset:{ label:"Захід сонця", emoji:"🌇", css:"linear-gradient(180deg,#2b1055 0%,#7597de 45%,#ff9a5a 78%,#3a1c4d 100%)", mult:1.15, rarity:"common" },
+  Beach:{ label:"Пляж", emoji:"🏖️", css:"linear-gradient(180deg,#0b3d66 0%,#1280a8 55%,#0a5e7a 78%,#c9a86a 100%)", mult:1.25, rarity:"common" },
+  Matrix:{ label:"Матриця", emoji:"🟩", css:"radial-gradient(circle at 50% 40%, #063d16 0%, #000 78%)", mult:1.3, rarity:"rare" },
+  Forest:{ label:"Нічний ліс", emoji:"🌲", css:"linear-gradient(180deg,#04140f 0%,#07271c 60%,#02100a 100%)", mult:1.5, rarity:"rare" },
+  Mars:{ label:"Марс", emoji:"🪐", css:"radial-gradient(circle at 50% 35%, #5a1d05 0%, #1a0600 78%)", mult:1.8, rarity:"epic" },
+  City:{ label:"Неонове місто", emoji:"🌃", css:"linear-gradient(180deg,#050514 0%,#141433 55%,#0a0a1f 100%)", mult:2.2, rarity:"epic" },
+  Cyber:{ label:"Кібер-сітка", emoji:"🌆", css:"linear-gradient(180deg,#160a33 0%,#2d0a52 55%,#0d0221 100%)", mult:2.5, rarity:"legend" },
+  Lava:{ label:"Вулкан", emoji:"🌋", css:"linear-gradient(180deg,#1a0505 0%,#3d0a02 60%,#120202 100%)", mult:3, rarity:"legend" },
+  Galaxy:{ label:"Галактика", emoji:"🌌", css:"radial-gradient(circle at 30% 30%, #2a1a5e 0%, #05020f 70%)", mult:4, rarity:"secret" },
+  Aurora:{ label:"Північне сяйво", emoji:"🌠", css:"linear-gradient(180deg,#020d1a 0%,#06303a 60%,#04121f 100%)", mult:4.5, rarity:"secret" }
+};
+var BG_IDS = Object.keys(BACKGROUNDS);
+
+var KEYS = {
+  clip:{ emoji:"📎", name:"Скріпка",
+    opens:"📎 Бонусний кейс: гроші, 🧩 крихти й шанс на квиток",
+    source:"25% шанс після перемоги над вірусом 🦠" },
+  old:{ emoji:"🗝️", name:"Старий ключ",
+    opens:"🌌 Містичний кейс: секретні (80%) або легендарні (20%) речі",
+    source:"12% шанс після перемоги над босом 👾" },
+  gold:{ emoji:"🔑", name:"Золотий ключ",
+    opens:"🌠 Золотий містичний кейс: гарантовано секретна річ + бонуси",
+    source:"2,5% шанс після перемоги над босом 👾 і 15% шанс бонусом із легендарного кейса" }
+};
+var KEY_IDS = Object.keys(KEYS);
+
+var BOSS_EVERY_CLICKS = 100;
+var VIRUS_EVERY_CLICKS = 75;
+var VIRUS_TIME_SEC = 12;
+var VIRUS_PENALTY_SEC = 30;
+var COMBO_CAP = 100;
+var CASE_PRICES = { skin:1, pet:3, bg:2, currency:2 };
+var TIER_CASES = {
+  rare:{ label:"🎁 Рідкісний кейс", priceText:"3 🎟️",
+    contents:"випадкова категорія: рідкісне 65% · епічне 35%",
+    rarityTable:[{rarity:"rare",chance:65},{rarity:"epic",chance:35}] },
+  epic:{ label:"💎 Епічний кейс", priceText:"7 🎟️",
+    contents:"випадкова категорія: епічне 60% · легендарне 40%",
+    rarityTable:[{rarity:"epic",chance:60},{rarity:"legend",chance:40}] },
+  legendary:{ label:"👑 Легендарний кейс", priceText:"1 🎫",
+    contents:"жодних звичайних: легендарне 70% · секретне 30% + 15% шанс знайти 🔑",
+    rarityTable:[{rarity:"legend",chance:70},{rarity:"secret",chance:30}] },
+  mystic:{ label:"🌌 Містичний кейс", priceText:"1 🗝️",
+    contents:"секретне 80% · легендарне 20% + 🧩 крихти",
+    rarityTable:[{rarity:"secret",chance:80},{rarity:"legend",chance:20}] },
+  goldenMystic:{ label:"🌠 Золотий містичний кейс", priceText:"1 🔑",
+    contents:"гарантовано секретне + 🧩 крихти + 20% шанс на 🎫",
+    rarityTable:[{rarity:"secret",chance:100}] },
+  bonus:{ label:"📎 Бонусний кейс", priceText:"1 📎",
+    contents:"гроші + 🧩 крихти + 30% шанс на 🎟️ квиток",
+    rarityTable:[] }
+};
+var SECRETS = [
+  { clicks:100, reward:"+100 💰", money:100, tickets:0 },
+  { clicks:777, reward:"+2 🎟️ і 📎 скріпка", money:0, tickets:2, key:"clip" },
+  { clicks:2500, reward:"+3 000 💰", money:3000, tickets:0 },
+  { clicks:5000, reward:"+5 🎟️ і 🎫 золотий квиток", money:0, tickets:5, golden:1 },
+  { clicks:10000, reward:"+25 000 💰, +5 🎟️ і 🗝️ старий ключ", money:25000, tickets:5, key:"old" }
+];
+
+var DEFAULT_STATE = {
+  money:0, tickets:0, goldenTickets:0, keys:{ clip:0, old:0, gold:0 },
+  level:1, xp:0, clickLvl:0, critLvl:0, critPowLvl:0, autoLvl:0,
+  currentSkin:"🔒", skinHp:0, skinMaxHp:0, unlockedSkins:["🔒"],
+  fragments:{}, skinLevels:{}, totalBreaks:0,
+  pets:[], petSlots:1,
+  unlockedCurrencies:["💰"], activeCurrency:"💰",
+  unlockedBgs:["Default"], activeBg:"Default",
+  totalClicks:0, clicksSinceBoss:0, clicksSinceVirus:0,
+  bossesKilled:0, virusesKilled:0, virusPenaltyUntil:0,
+  secretsFound:[], soundOn:true, idleRate:0
+};
+
+/* ---------- похідні числа ---------- */
+function clickPower(s){ return 1 + s.clickLvl; }
+function critChance(s){ return Math.min(50, 5 + 3 * s.critLvl); }
+function critMult(s){ return 5 + s.critPowLvl; }
+function levelMult(s){ return 1 + 0.05 * (s.level - 1); }
+function bgMult(s){ return BACKGROUNDS[s.activeBg] ? BACKGROUNDS[s.activeBg].mult : 1; }
+function skinMult(s){ return SKINS[s.currentSkin] ? SKINS[s.currentSkin].mult : 1; }
+function currencyMult(s){ return CURRENCIES[s.activeCurrency] ? CURRENCIES[s.activeCurrency].mult : 1; }
+function skinLevel(s,id){ return s.skinLevels[id] || 1; }
+function skinLevelMult(s,id){ return 1 + 0.25 * (skinLevel(s,id) - 1); }
+function skinUpgradeCost(lvl){ return Math.ceil(4 * Math.pow(1.6, lvl - 1)); }
+function xpNeed(level){ return Math.round(50 * Math.pow(level, 1.15)); }
+function comboMult(combo){ return 1 + Math.min(combo, COMBO_CAP) / 100; }
+function penaltyMult(s, now){ return s.virusPenaltyUntil > (now || Date.now()) ? 0.5 : 1; }
+function totalFragments(s){ return Object.keys(s.fragments).reduce(function(a,k){ return a + s.fragments[k]; }, 0); }
+function activePets(s){ return s.pets.filter(function(p){ return p.active; }); }
+function rawIncomeWithSkin(s, skinId){
+  return clickPower(s) * (SKINS[skinId] ? SKINS[skinId].mult : 1) * skinLevelMult(s, skinId) *
+    bgMult(s) * levelMult(s) * currencyMult(s);
+}
+function rawClickIncome(s){ return rawIncomeWithSkin(s, s.currentSkin); }
+function baseClickIncome(s){ return rawClickIncome(s) * penaltyMult(s); }
+function skinMaxHpFor(s, skinId){
+  var rarity = SKINS[skinId] ? SKINS[skinId].rarity : "common";
+  return Math.ceil(Math.max(20, rawIncomeWithSkin(s, skinId) * SKIN_DURABILITY[rarity]));
+}
+function petInterval(p){ return Math.max(0.4, (PETS[p.defId] ? PETS[p.defId].interval : 2) * Math.pow(0.88, p.speedLvl)); }
+function petHitBase(p){
+  var def = PETS[p.defId];
+  return def ? def.income * def.interval * Math.pow(1.4, p.powerLvl) : 0;
+}
+function petDps(s,p){ return (petHitBase(p) / petInterval(p)) * bgMult(s) * levelMult(s) * penaltyMult(s); }
+function petPowerCost(p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 25 * Math.pow(1.8, p.powerLvl)); }
+function petSpeedCost(p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 35 * Math.pow(2, p.speedLvl)); }
+function petSellPrice(p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 40 * (1 + 0.5 * p.powerLvl + 0.5 * p.speedLvl)); }
+function idleIncome(s){
+  return (s.autoLvl + activePets(s).reduce(function(sum,p){ return sum + petHitBase(p) / petInterval(p); }, 0)) *
+    bgMult(s) * levelMult(s);
+}
+function clickCost(s){ return Math.ceil(15 * Math.pow(1.55, s.clickLvl)); }
+function critCost(s){ return Math.ceil(120 * Math.pow(1.75, s.critLvl)); }
+function autoCost(s){ return Math.ceil(60 * Math.pow(1.6, s.autoLvl)); }
+function critPowCost(s){ return Math.ceil(600 * Math.pow(2.3, s.critPowLvl)); }
+
+function fmt(n){
+  var v = Math.floor(n);
+  if (v < 1000) return String(v);
+  var units = [[1e12,"T"],[1e9,"B"],[1e6,"M"],[1e3,"K"]];
+  for (var i = 0; i < units.length; i++){
+    if (v >= units[i][0]) return (v / units[i][0]).toFixed(1).replace(/\.0$/,"") + units[i][1];
+  }
+  return String(v);
+}
+function fmtRate(n){ return n < 100 ? String(Math.round(n * 10) / 10) : fmt(n); }
+function esc(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function rollFromTable(table){
+  var roll = Math.random() * 100;
+  for (var i = 0; i < table.length; i++){
+    roll -= table[i].chance;
+    if (roll < 0) return table[i].rarity;
+  }
+  return table.length ? table[table.length - 1].rarity : "common";
+}
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+
+function skinSpawnWeight(id){ return Math.pow(SKINS[id] ? SKINS[id].mult : 1, 1.5); }
+function rollNextSkin(s){
+  var pool = s.unlockedSkins.filter(function(id){ return SKINS[id]; });
+  if (!pool.length) return "🔒";
+  var roll = Math.random() * pool.reduce(function(sum,id){ return sum + skinSpawnWeight(id); }, 0);
+  for (var i = 0; i < pool.length; i++){
+    roll -= skinSpawnWeight(pool[i]);
+    if (roll < 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+function skinSpawnChance(s,id){
+  var total = s.unlockedSkins.reduce(function(sum,x){ return sum + skinSpawnWeight(x); }, 0);
+  return total > 0 ? Math.round((skinSpawnWeight(id) / total) * 100) : 0;
+}
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function withFreshSkin(s, skinId){
+  var next = clone(s);
+  var maxHp = skinMaxHpFor(next, skinId);
+  next.currentSkin = skinId; next.skinMaxHp = maxHp; next.skinHp = maxHp;
+  return next;
+}
+function freshState(soundOn){
+  var s = clone(DEFAULT_STATE);
+  s.soundOn = soundOn;
+  return withFreshSkin(s, "🔒");
+}
+
+function breakSkin(st){
+  var brokenId = st.currentSkin;
+  var def = SKINS[brokenId];
+  var frags = SKIN_BREAK_FRAGMENTS[def.rarity];
+  var bonus = Math.ceil(rawClickIncome(st) * 8 + 10 * def.mult);
+  var rewarded = clone(st);
+  rewarded.money += bonus;
+  rewarded.fragments[brokenId] = (rewarded.fragments[brokenId] || 0) + frags;
+  rewarded.totalBreaks += 1;
+  var nextId = rollNextSkin(rewarded);
+  var next = withFreshSkin(rewarded, nextId);
+  var nextDef = SKINS[nextId];
+  var events = [
+    "💥 " + brokenId + " " + def.name + " розколовся! +" + fmt(bonus) + " " + st.activeCurrency + " і +" + frags + " 🧩. " +
+    (nextId === brokenId
+      ? "З’явився новий " + nextId + " " + nextDef.name + "."
+      : "Тепер на арені " + nextId + " " + nextDef.name + " (×" + nextDef.mult + ")!")
+  ];
+  return { st: next, brokenId: brokenId, events: events };
+}
+
+function applyXp(st, gain){
+  var events = [];
+  var next = clone(st);
+  next.xp += gain;
+  while (next.xp >= xpNeed(next.level)){
+    next.xp -= xpNeed(next.level);
+    next.level += 1;
+    var reward = 25 * next.level;
+    next.money += reward;
+    next.fragments[next.currentSkin] = (next.fragments[next.currentSkin] || 0) + 2;
+    var extra = "";
+    if (next.level % 5 === 0){ next.tickets += 1; extra = " і +1 🎟️"; }
+    if (next.level % 10 === 0){ next.goldenTickets += 1; extra += " і +1 🎫 золотий квиток"; }
+    events.push("⭐ Рівень " + next.level + "! +" + fmt(reward) + " 💰" + extra +
+      ", +2 🧩 активному скіну. Множник рівня тепер ×" + (1 + 0.05 * (next.level - 1)).toFixed(2));
+  }
+  return { st: next, events: events };
+}
+
+function checkSecrets(st){
+  var events = [];
+  var cur = clone(st);
+  SECRETS.forEach(function(secret){
+    if (cur.totalClicks >= secret.clicks && cur.secretsFound.indexOf(secret.clicks) === -1){
+      cur.money += secret.money;
+      cur.tickets += secret.tickets;
+      cur.goldenTickets += secret.golden || 0;
+      if (secret.key) cur.keys[secret.key] += 1;
+      cur.secretsFound.push(secret.clicks);
+      events.push("🔐 Секрет відкрито: " + fmt(secret.clicks) + " кліків! Нагорода: " + secret.reward);
+    }
+  });
+  return { st: cur, events: events };
+}
+
+/* ---------- видача предмета з кейса ---------- */
+var CATEGORY_LABEL = { skin:"скін", pet:"пет", bg:"фон", currency:"валюта" };
+function grantItem(st, category, rarity){
+  var frags = DUP_FRAGMENTS[rarity];
+  var next = clone(st);
+  if (category === "skin"){
+    var pool = SKIN_IDS.filter(function(id){ return SKINS[id].rarity === rarity && id !== "🔒"; });
+    var id = pick(pool.length ? pool : ["📦"]);
+    var def = SKINS[id];
+    if (next.unlockedSkins.indexOf(id) !== -1){
+      next.fragments[id] = (next.fragments[id] || 0) + frags;
+      return { st: next, msg: "📦 Дублікат скіна: " + id + " " + def.name + " → +" + frags + " 🧩 крихт цього скіна" };
+    }
+    next.unlockedSkins.push(id);
+    return { st: next, msg: "🎉 Новий скін: " + id + " " + def.name + " (" + RARITY_LABEL[rarity] + ", ×" + def.mult +
+      ")! Сам з’явиться на арені після розбиття поточного (шанс " + skinSpawnChance(next, id) + "%)." };
+  }
+  if (category === "pet"){
+    var ppool = PET_IDS.filter(function(x){ return PETS[x].rarity === rarity; });
+    var pid = pick(ppool);
+    var pdef = PETS[pid];
+    var copies = next.pets.filter(function(p){ return p.defId === pid; }).length;
+    var freeSlot = activePets(next).length < next.petSlots;
+    next.pets.push(newPet(pid, freeSlot));
+    return { st: next, msg: copies > 0
+      ? "🐾 Дублікат пета додано окремим екземпляром: " + pid + " " + pdef.name + " №" + (copies + 1) +
+        " (" + RARITY_LABEL[rarity] + ")" + (freeSlot ? " — уже активний у слоті!" : " — постав його у вільний слот у розділі петів")
+      : "🎉 Новий пет: " + pid + " " + pdef.name + " (" + RARITY_LABEL[rarity] + ", +" + pdef.income + " 💰/с)" +
+        (freeSlot ? " — активний!" : " — потрібен вільний слот") };
+  }
+  if (category === "currency"){
+    var cpool = CURRENCY_IDS.filter(function(x){ return CURRENCIES[x].rarity === rarity && x !== "💰"; });
+    var cid = pick(cpool.length ? cpool : ["🍬"]);
+    var cdef = CURRENCIES[cid];
+    if (next.unlockedCurrencies.indexOf(cid) !== -1){
+      next.fragments[next.currentSkin] = (next.fragments[next.currentSkin] || 0) + frags;
+      return { st: next, msg: "📦 Дублікат валюти: " + cid + " " + cdef.name + " → +" + frags + " 🧩 крихт активному скіну" };
+    }
+    next.unlockedCurrencies.push(cid);
+    next.activeCurrency = cid;
+    return { st: next, msg: "🎉 Нова валюта: " + cid + " " + cdef.name + " (" + RARITY_LABEL[rarity] +
+      ", ×" + cdef.mult + " до доходу за клік) — уже вибрана!" };
+  }
+  var bpool = BG_IDS.filter(function(x){ return BACKGROUNDS[x].rarity === rarity && x !== "Default"; });
+  var bid = pick(bpool.length ? bpool : ["Sunset"]);
+  var bdef = BACKGROUNDS[bid];
+  if (next.unlockedBgs.indexOf(bid) !== -1){
+    next.fragments[next.currentSkin] = (next.fragments[next.currentSkin] || 0) + frags;
+    return { st: next, msg: "📦 Дублікат фону «" + bdef.label + "» " + bdef.emoji + " → +" + frags + " 🧩 крихт активному скіну" };
+  }
+  next.unlockedBgs.push(bid);
+  next.activeBg = bid;
+  return { st: next, msg: "🎉 Новий фон: " + bdef.emoji + " «" + bdef.label + "» (" + RARITY_LABEL[bdef.rarity] +
+    ", ×" + bdef.mult + " до доходу) — уже активний, глянь на арену!" };
+}
+
+/* ---------- збереження в localStorage ---------- */
+var SAVE_KEY = "anchak-clicker-save-v1";
+var storageOk = true;
+function loadSave(){
+  try {
+    var raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    var data = JSON.parse(raw);
+    if (!data || typeof data !== "object" || !data.state) return null;
+    return data;
+  } catch (e) { storageOk = false; return null; }
+}
+function persist(){
+  try {
+    var payload = { state: JSON.stringify(Object.assign({}, s, { idleRate: idleIncome(s) })), savedAt: Date.now() };
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    if (!storageOk){ storageOk = true; updateSaveNote(); }
+  } catch (e) {
+    if (storageOk){ storageOk = false; updateSaveNote(); }
+  }
+}
+
+function parseSaved(raw){
+  if (!raw) return freshState(true);
+  try {
+    var saved = JSON.parse(raw);
+    var s = Object.assign(clone(DEFAULT_STATE), saved);
+    function num(v, fb){ return (typeof v === "number" && isFinite(v)) ? v : fb; }
+    function record(v){ return (v && typeof v === "object") ? v : {}; }
+    s.goldenTickets = Math.max(0, Math.floor(num(saved.goldenTickets, 0)));
+    var savedKeys = record(saved.keys);
+    s.keys = {
+      clip: Math.max(0, Math.floor(num(savedKeys.clip, 0))),
+      old: Math.max(0, Math.floor(num(savedKeys.old, 0))),
+      gold: Math.max(0, Math.floor(num(savedKeys.gold, 0)))
+    };
+    s.unlockedSkins = (Array.isArray(saved.unlockedSkins) ? saved.unlockedSkins : ["🔒"]).filter(function(id){ return SKINS[id]; });
+    if (s.unlockedSkins.indexOf("🔒") === -1) s.unlockedSkins.unshift("🔒");
+    if (!SKINS[s.currentSkin] || s.unlockedSkins.indexOf(s.currentSkin) === -1) s.currentSkin = "🔒";
+    if (Array.isArray(saved.pets)){
+      s.pets = saved.pets.filter(function(p){ return p && PETS[p.defId]; }).map(function(p, i){
+        return { uid: (typeof p.uid === "string" && p.uid) ? p.uid : "migrated-" + i,
+          defId: p.defId,
+          powerLvl: Math.max(0, Math.floor(num(p.powerLvl, 0))),
+          speedLvl: Math.max(0, Math.floor(num(p.speedLvl, 0))),
+          active: Boolean(p.active) };
+      });
+    } else {
+      var unlocked = (Array.isArray(saved.unlockedPets) ? saved.unlockedPets : []).filter(function(id){ return PETS[id]; });
+      var active = Array.isArray(saved.activePets) ? saved.activePets : [];
+      var power = record(saved.petPowerLevels), speed = record(saved.petSpeedLevels);
+      s.pets = unlocked.map(function(id){
+        return { uid: "legacy-" + id, defId: id,
+          powerLvl: Math.max(0, Math.floor(num(power[id], 0))),
+          speedLvl: Math.max(0, Math.floor(num(speed[id], 0))),
+          active: active.indexOf(id) !== -1 };
+      });
+    }
+    var activeCount = s.pets.filter(function(p){ return p.active; }).length;
+    s.petSlots = Math.min(MAX_PET_SLOTS, Math.max(1, activeCount,
+      Math.floor(num(saved.petSlots, Math.max(1, activeCount)))));
+    var kept = 0;
+    s.pets = s.pets.map(function(p){
+      if (!p.active) return p;
+      kept += 1;
+      return kept <= s.petSlots ? p : Object.assign({}, p, { active: false });
+    });
+    s.unlockedCurrencies = (Array.isArray(saved.unlockedCurrencies) ? saved.unlockedCurrencies : ["💰"])
+      .filter(function(id){ return CURRENCIES[id]; });
+    if (s.unlockedCurrencies.indexOf("💰") === -1) s.unlockedCurrencies.unshift("💰");
+    if (!CURRENCIES[s.activeCurrency] || s.unlockedCurrencies.indexOf(s.activeCurrency) === -1) s.activeCurrency = "💰";
+    s.unlockedBgs = (Array.isArray(saved.unlockedBgs) ? saved.unlockedBgs : ["Default"])
+      .filter(function(id){ return BACKGROUNDS[id]; });
+    if (s.unlockedBgs.indexOf("Default") === -1) s.unlockedBgs.unshift("Default");
+    if (!BACKGROUNDS[s.activeBg] || s.unlockedBgs.indexOf(s.activeBg) === -1) s.activeBg = "Default";
+    s.fragments = record(saved.fragments);
+    s.skinLevels = record(saved.skinLevels);
+    s.secretsFound = Array.isArray(saved.secretsFound) ? saved.secretsFound : [];
+    s.totalBreaks = num(saved.totalBreaks, 0);
+    s.clicksSinceVirus = num(saved.clicksSinceVirus, 0);
+    s.virusesKilled = num(saved.virusesKilled, 0);
+    s.virusPenaltyUntil = num(saved.virusPenaltyUntil, 0);
+    s.skinMaxHp = num(saved.skinMaxHp, 0);
+    s.skinHp = num(saved.skinHp, 0);
+    if (s.skinMaxHp <= 0 || s.skinHp <= 0 || s.skinHp > s.skinMaxHp){
+      var fresh = withFreshSkin(s, s.currentSkin);
+      s.skinMaxHp = fresh.skinMaxHp; s.skinHp = fresh.skinHp;
+    }
+    return s;
+  } catch (e) { return freshState(true); }
+}
+
+/* ---------- звук ---------- */
+var audioCtx = null;
+function beep(freq, dur){
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.07));
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + (dur || 0.07));
+  } catch (e) { /* звук ніколи не ламає гру */ }
+}
+
+/* ---------- бос і вірус ---------- */
+var BOSS_HEAL_FRACTION = 0.4;
+function randomVirusPos(prev){
+  for (var i = 0; i < 12; i++){
+    var pos = { x: 14 + Math.random() * 72, y: 16 + Math.random() * 68 };
+    if (!prev || Math.hypot(pos.x - prev.x, pos.y - prev.y) > 34) return pos;
+  }
+  return { x: 14 + Math.random() * 72, y: 16 + Math.random() * 68 };
+}
+function spawnFoe(st, kind){
+  var dmg = Math.max(1, rawClickIncome(st));
+  if (kind === "boss"){
+    var maxHp = Math.ceil(Math.max(30, dmg * 18) * (1 + st.bossesKilled * 0.15));
+    return { kind:kind, hp:maxHp, maxHp:maxHp, timeLeft:0,
+      rewardMoney: Math.ceil(dmg * 30 + 50 * (st.bossesKilled + 1)),
+      rewardTickets: (st.bossesKilled + 1) % 5 === 0 ? 2 : 1,
+      stolen:0, stealRate: Math.max(2, dmg),
+      stealCap: Math.max(150, Math.min(st.money * 0.5, dmg * 90)),
+      age:0, pos:{ x:50, y:50 }, teleports:0 };
+  }
+  var vHp = Math.ceil(Math.max(15, dmg * 12) * (1 + st.virusesKilled * 0.1));
+  return { kind:kind, hp:vHp, maxHp:vHp, timeLeft:VIRUS_TIME_SEC,
+    rewardMoney: Math.ceil(dmg * 20 + 30 * (st.virusesKilled + 1)),
+    rewardTickets: (st.virusesKilled + 1) % 3 === 0 ? 1 : 0,
+    stolen:0, stealRate:0, stealCap:0, age:0, pos:randomVirusPos(), teleports:0 };
+}
+function killFoe(st, foe){
+  var next = clone(st);
+  if (foe.kind === "boss") next.bossesKilled += 1; else next.virusesKilled += 1;
+  var golden = 0, drops = [];
+  if (foe.kind === "boss"){
+    if (next.bossesKilled % 5 === 0){ golden += 1; drops.push("🎫 золотий квиток (кожен 5-й бос!)"); }
+    else if (Math.random() < 0.08){ golden += 1; drops.push("🎫 золотий квиток (рідкісний дроп!)"); }
+    if (Math.random() < 0.12){ next.keys.old += 1; drops.push("🗝️ СТАРИЙ КЛЮЧ! Відкриває містичний кейс"); }
+    if (Math.random() < 0.025){ next.keys.gold += 1; drops.push("🔑 ЗОЛОТИЙ КЛЮЧ! Відкриває золотий містичний кейс"); }
+  } else {
+    if (Math.random() < 0.25){ next.keys.clip += 1; drops.push("📎 скріпка! Відкриває бонусний кейс"); }
+    if (Math.random() < 0.03){ golden += 1; drops.push("🎫 золотий квиток (рідкісний дроп!)"); }
+  }
+  next.money += foe.stolen + foe.rewardMoney;
+  next.tickets += foe.rewardTickets;
+  next.goldenTickets += golden;
+  if (foe.kind === "boss") next.clicksSinceBoss = 0; else next.clicksSinceVirus = 0;
+  var xpRes = applyXp(next, foe.kind === "boss" ? 25 + 5 * next.level : 15 + 3 * next.level);
+  next = xpRes.st;
+  var ticketText = foe.rewardTickets > 0 ? " і +" + foe.rewardTickets + " 🎟️" : "";
+  var head = foe.kind === "boss"
+    ? "🏆 Бос переможений! Повернуто вкрадені " + fmt(foe.stolen) + " 💰 + нагорода " + fmt(foe.rewardMoney) + " 💰" + ticketText
+    : "🦠 Вірус знищено! +" + fmt(foe.rewardMoney) + " 💰" + ticketText;
+  var events = [head].concat(drops.map(function(d){ return "✨ Знахідка: " + d; }), xpRes.events);
+  return { st: next, events: events };
+}
+
+/* ---------- сцени-фонів ---------- */
+function starField(count, seed, color){
+  var out = "";
+  for (var i = 0; i < count; i++){
+    var x = ((seed * (i + 7) * 37) % 1000) / 10;
+    var y = ((seed * (i + 3) * 53) % 700) / 10;
+    var size = 1 + ((i * seed) % 3);
+    out += '<span class="twinkle" style="left:' + x + '%;top:' + y + '%;width:' + size + 'px;height:' + size +
+      'px;border-radius:50%;background:' + (color || "#ffffff") + ';animation-delay:' + ((i % 9) * 0.35) + 's"></span>';
+  }
+  return out;
+}
+function bgSceneHtml(id){
+  var def = BACKGROUNDS[id] || BACKGROUNDS.Default;
+  var inner = "";
+  if (id === "Default"){
+    inner = '<div style="inset:0;opacity:.25;background-image:repeating-linear-gradient(0deg, rgba(0,255,65,.25) 0 1px, transparent 1px 28px),repeating-linear-gradient(90deg, rgba(0,255,65,.18) 0 1px, transparent 1px 28px)"></div>' +
+      '<div style="left:12px;top:64px;font-size:12px;line-height:20px;color:rgba(0,255,65,.35)">&gt; anchak.clicker<br>&gt; run --arena<br>&gt; OK</div>';
+  } else if (id === "Sunset"){
+    inner = '<div style="left:50%;top:52%;width:176px;height:176px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,#ffe29a 0%,#ffb347 55%,#ff6b35 100%);box-shadow:0 0 60px rgba(255,150,60,.8)"></div>' +
+      '<span class="drift-x" style="left:6%;top:14%;font-size:36px;opacity:.8">☁️</span>' +
+      '<span class="drift-x" style="right:10%;top:24%;font-size:30px;opacity:.6;animation-delay:-6s">☁️</span>' +
+      '<div style="left:-64px;bottom:-70px;height:160px;width:70%;border-radius:50%;background:#241038"></div>' +
+      '<div style="right:-64px;bottom:-80px;height:176px;width:75%;border-radius:50%;background:#170a28"></div>' +
+      '<span style="bottom:13%;left:12%;font-size:36px">🌴</span>' +
+      '<span style="bottom:11%;right:14%;font-size:30px">🌴</span>';
+  } else if (id === "Beach"){
+    inner = '<div style="right:12%;top:10%;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,#fff6c9,#ffd83d);box-shadow:0 0 44px rgba(255,216,61,.85)"></div>' +
+      '<span class="drift-x" style="left:8%;top:16%;font-size:36px">☁️</span>' +
+      '<div class="wave-x" style="bottom:16%;left:0;white-space:nowrap;font-size:30px;opacity:.9">🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊</div>' +
+      '<div class="wave-x" style="bottom:9%;left:0;white-space:nowrap;font-size:36px;animation-delay:-2.5s">🌊🌊🌊🌊🌊🌊🌊🌊🌊</div>' +
+      '<span style="bottom:4%;left:6%;font-size:48px">🌴</span>' +
+      '<span style="bottom:3%;right:8%;font-size:36px">⛱️</span>' +
+      '<span style="bottom:2%;left:38%;font-size:24px">🐚</span>';
+  } else if (id === "Matrix"){
+    var cols = ["ﾊﾐﾋｰｳｼﾅﾓﾆﾊﾐ","010110101101","ﾂｵﾘｱﾎﾃﾏｹﾒｴ","110010100111","ｶｷｸｹｺｻｼｽｾｿ","101101001010","ﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉ","011010110100"];
+    inner = '<div style="inset:0;display:flex;justify-content:space-between;padding:0 4px;font-weight:bold;color:rgba(0,255,65,.55)">' +
+      cols.map(function(col, i){
+        return '<span class="matrix-fall" style="position:relative;display:block;width:1ch;word-break:break-all;font-size:14px;line-height:20px;animation-duration:' +
+          (7 + (i % 4) * 2.2) + 's;animation-delay:' + (-i * 1.7) + 's">' + (col + col + col) + '</span>';
+      }).join("") + '</div>';
+  } else if (id === "Forest"){
+    inner = starField(26, 7) +
+      '<span style="right:14%;top:9%;font-size:48px;filter:drop-shadow(0 0 14px rgba(255,240,180,.8))">🌙</span>' +
+      '<div style="bottom:7%;left:0;white-space:nowrap;font-size:60px;opacity:.7">🌲🌲🌲🌲🌲🌲🌲🌲</div>' +
+      '<div style="bottom:-2%;left:-3%;white-space:nowrap;font-size:72px">🌲🌲🌲🌲🌲🌲🌲</div>' +
+      starField(12, 13, "#ffe97a") +
+      '<span style="bottom:16%;right:16%;font-size:30px">🦉</span>';
+  } else if (id === "Mars"){
+    inner = starField(34, 11) +
+      '<span style="right:10%;top:8%;font-size:60px;filter:drop-shadow(0 0 18px rgba(255,120,60,.7))">🪐</span>' +
+      '<div style="left:-80px;bottom:-90px;height:192px;width:80%;border-radius:50%;background:#4a1503"></div>' +
+      '<div style="right:-96px;bottom:-110px;height:208px;width:85%;border-radius:50%;background:#33100a"></div>' +
+      '<span style="bottom:12%;left:14%;font-size:36px">🚀</span>' +
+      '<span style="bottom:9%;right:20%;font-size:30px">🪨</span>' +
+      '<span style="bottom:15%;left:46%;font-size:24px">👽</span>';
+  } else if (id === "City"){
+    var heights = [46,68,38,82,55,74,42,90,60,48,70,52];
+    inner = starField(30, 5) +
+      '<span style="left:4%;top:26%;font-size:36px">🌙</span>' +
+      '<div style="bottom:0;left:0;display:flex;width:100%;align-items:flex-end;gap:4px;padding:0 4px">' +
+      heights.map(function(h){
+        return '<div style="position:relative;flex:1;border-top:2px solid rgba(0,234,255,.5);height:' + (h * 1.55) +
+          'px;background-color:#0a0a24;background-image:repeating-linear-gradient(0deg, rgba(255,216,61,.75) 0 4px, transparent 4px 14px),repeating-linear-gradient(90deg, rgba(255,216,61,.55) 0 4px, transparent 4px 12px)"></div>';
+      }).join("") + '</div>' +
+      '<span style="bottom:38%;right:16%;font-size:30px">🚁</span>';
+  } else if (id === "Cyber"){
+    inner = starField(24, 17, "#ffb3ff") +
+      '<div style="left:50%;top:16%;width:160px;height:160px;transform:translateX(-50%);overflow:hidden;border-radius:50%;background:linear-gradient(180deg,#ffd83d 0%,#ff7a18 45%,#ff2e88 100%);box-shadow:0 0 55px rgba(255,46,136,.75)">' +
+      '<div style="position:absolute;left:0;right:0;bottom:0;height:50%;background-image:repeating-linear-gradient(0deg, rgba(13,2,33,.9) 0 4px, transparent 4px 13px)"></div></div>' +
+      '<div style="left:-40%;right:-40%;bottom:-12%;height:46%;background-image:repeating-linear-gradient(90deg, rgba(0,234,255,.55) 0 2px, transparent 2px 44px),repeating-linear-gradient(0deg, rgba(255,46,136,.55) 0 2px, transparent 2px 30px);transform:perspective(320px) rotateX(62deg);transform-origin:bottom"></div>' +
+      '<span style="left:10%;top:30%;font-size:30px">🌴</span>' +
+      '<span style="right:10%;top:30%;font-size:30px">🌴</span>';
+  } else if (id === "Lava"){
+    var embers = "";
+    for (var i = 0; i < 10; i++){
+      embers += '<span class="ember-rise" style="left:' + (18 + ((i * 67) % 64)) + '%;bottom:12%;width:' + (3 + (i % 3)) +
+        'px;height:' + (3 + (i % 3)) + 'px;border-radius:50%;background:#ffb347;animation-delay:' + (i * 0.7) +
+        's;animation-duration:' + (3.4 + (i % 4)) + 's"></span>';
+    }
+    inner = starField(16, 19, "#ffb37a") +
+      '<span style="bottom:6%;left:50%;transform:translateX(-50%);font-size:170px;line-height:1;filter:drop-shadow(0 0 34px rgba(255,90,0,.65))">🌋</span>' +
+      '<div class="glow-soft" style="bottom:0;left:50%;height:96px;width:130%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse, rgba(255,90,0,.75) 0%, rgba(255,49,49,.35) 55%, transparent 75%)"></div>' +
+      embers;
+  } else if (id === "Galaxy"){
+    inner = '<div style="left:-64px;top:6%;width:256px;height:256px;border-radius:50%;opacity:.7;background:radial-gradient(circle, rgba(184,92,255,.55), transparent 70%)"></div>' +
+      '<div style="right:-40px;top:34%;width:288px;height:288px;border-radius:50%;opacity:.7;background:radial-gradient(circle, rgba(0,234,255,.45), transparent 70%)"></div>' +
+      starField(52, 23) +
+      '<span style="right:12%;top:10%;font-size:60px;filter:drop-shadow(0 0 18px rgba(184,92,255,.8))">🪐</span>' +
+      '<span style="bottom:14%;left:12%;font-size:36px">🚀</span>' +
+      '<span class="twinkle" style="left:30%;top:20%;font-size:24px">✨</span>' +
+      '<span class="twinkle" style="bottom:24%;right:26%;font-size:24px;animation-delay:-1.2s">✨</span>';
+  } else if (id === "Aurora"){
+    inner = starField(38, 29) +
+      '<div class="aurora-band" style="left:-20%;top:4%;height:144px;width:140%;border-radius:50%;background:linear-gradient(90deg, transparent, rgba(0,255,170,.5), rgba(0,234,255,.45), rgba(184,92,255,.4), transparent);filter:blur(14px)"></div>' +
+      '<div class="aurora-band" style="left:-10%;top:18%;height:112px;width:130%;border-radius:50%;background:linear-gradient(90deg, transparent, rgba(0,255,65,.4), rgba(0,234,255,.35), transparent);filter:blur(16px);animation-delay:-4s"></div>' +
+      '<div style="left:-64px;bottom:-80px;height:176px;width:75%;border-radius:50%;background:#dcecf5;opacity:.9"></div>' +
+      '<div style="right:-80px;bottom:-95px;height:192px;width:80%;border-radius:50%;background:#b9d4e6"></div>' +
+      '<div style="bottom:4%;left:2%;white-space:nowrap;font-size:48px">🌲🌲🌲</div>' +
+      '<div style="bottom:3%;right:3%;white-space:nowrap;font-size:48px">🌲🌲</div>';
+  }
+  return '<div class="scene" aria-hidden="true" style="background:' + def.css + '">' + inner + '</div>';
+}
+
+/* ---------- стан гри ---------- */
+var savedData = loadSave();
+var s = parseSaved(savedData ? savedData.state : null);
+var offlineGain = 0;
+if (savedData && savedData.savedAt && s.idleRate > 0){
+  var elapsedSec = (Date.now() - savedData.savedAt) / 1000;
+  if (elapsedSec >= 120) offlineGain = Math.floor(s.idleRate * Math.min(elapsedSec, 8 * 3600) * 0.5);
+}
+if (offlineGain > 0) s.money += offlineGain;
+
+var combo = 0;
+var foe = null;
+var lastClickAt = 0;
+var nextPetAttackAt = {};
+var attackingPets = {};
+var panelDirtyAt = 0;
+var panelPending = false;
+
+function $(id){ return document.getElementById(id); }
+
+function toast(text){
+  var box = $("toasts");
+  while (box.children.length >= 4) box.removeChild(box.firstChild);
+  var el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 4600);
+}
+function toastAll(events){ events.forEach(toast); }
+
+function addParticle(x, y, text, crit){
+  var layer = $("particleLayer");
+  while (layer.children.length >= 25) layer.removeChild(layer.firstChild);
+  var el = document.createElement("span");
+  el.className = "particle" + (crit ? " crit" : "");
+  el.style.left = x + "%";
+  el.style.top = y + "%";
+  el.textContent = crit ? "💥" + text : text;
+  layer.appendChild(el);
+  setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 900);
+}
+
+function showBreak(skin){
+  var layer = $("breakLayer");
+  layer.innerHTML =
+    '<span class="shard-left" style="clip-path:inset(0 50% 0 0)">' + skin + '</span>' +
+    '<span class="shard-right" style="clip-path:inset(0 0 0 50%)">' + skin + '</span>' +
+    '<span class="shard-burst">💥</span>';
+  setTimeout(function(){ layer.innerHTML = ""; }, 700);
+}
+
+/* ---------- арена: рендер ---------- */
+var renderedBg = null;
+var renderedStatusMode = null;
+var renderedPetSig = null;
+
+function renderScene(){
+  if (renderedBg === s.activeBg) return;
+  renderedBg = s.activeBg;
+  $("sceneHost").innerHTML = bgSceneHtml(s.activeBg);
+}
+
+function statusMode(){ return foe ? foe.kind : "none"; }
+
+function renderStatus(){
+  var mode = statusMode();
+  if (mode !== renderedStatusMode){
+    renderedStatusMode = mode;
+    var html = "";
+    if (mode === "none"){
+      html =
+        '<div class="bold" id="comboText">🔥 КОМБО ×0</div>' +
+        '<div class="bar combo"><div id="comboBar" style="width:0%"></div></div>' +
+        '<div style="margin-top:8px;font-size:14px" id="skinLine"></div>' +
+        '<div class="bar skin" role="progressbar" aria-label="Міцність скіна" id="skinBarWrap"><div id="skinBar" style="width:100%"></div></div>' +
+        '<div class="small" style="margin-top:6px" id="nextFoeLine"></div>';
+    } else if (mode === "boss"){
+      html =
+        '<div class="bold red">👾 БОС — без таймера, краде гроші!</div>' +
+        '<div class="bar boss" role="progressbar" aria-label="Здоров’я боса" id="foeBarWrap"><div id="foeBar" style="width:100%"></div></div>' +
+        '<div style="margin-top:4px;font-size:14px" id="foeHpLine"></div>' +
+        '<div class="steal-pulse" style="margin-top:4px;font-size:14px;font-weight:bold;color:var(--red)" id="stolenLine"></div>' +
+        '<div class="small" id="bossNote"></div>' +
+        '<button type="button" class="flee-btn" id="fleeBtn" aria-label="Втекти від боса, віддавши вкрадене"></button>';
+    } else {
+      html =
+        '<div class="bold" style="color:var(--epic)" id="virusTitle"></div>' +
+        '<div class="bar virus" role="progressbar" aria-label="Здоров’я вірусу" id="foeBarWrap"><div id="foeBar" style="width:100%"></div></div>' +
+        '<div style="margin-top:4px;font-size:14px" id="foeHpLine"></div>' +
+        '<div class="small">телепортується після кожного твого влучання · не встигнеш — дохід ×0.5 і комбо в нуль на ' + VIRUS_PENALTY_SEC + ' с</div>';
+    }
+    $("statusPanel").innerHTML = html;
+    var flee = $("fleeBtn");
+    if (flee) flee.addEventListener("click", fleeBoss);
+  }
+  updateStatus();
+}
+
+function updateStatus(){
+  var now = Date.now();
+  if (!foe){
+    var ct = $("comboText");
+    if (!ct) return;
+    ct.innerHTML = "🔥 КОМБО ×" + combo +
+      ' <span style="font-weight:normal">(+' + Math.min(combo, COMBO_CAP) + '% доходу, максимум +100%)</span>';
+    ct.style.color = combo >= 3 ? "var(--yellow)" : "var(--dim)";
+    $("comboBar").style.width = Math.min(100, (combo / COMBO_CAP) * 100) + "%";
+    $("skinLine").innerHTML = s.currentSkin + ' <span class="bold">' + SKINS[s.currentSkin].name + "</span>" +
+      '<span class="dim"> · міцність ' + fmt(s.skinHp) + " / " + fmt(s.skinMaxHp) + "</span>";
+    var pct = Math.max(0, Math.min(100, (s.skinHp / Math.max(1, s.skinMaxHp)) * 100));
+    $("skinBar").style.width = pct + "%";
+    var wrap = $("skinBarWrap");
+    wrap.setAttribute("aria-valuenow", Math.ceil(s.skinHp));
+    wrap.setAttribute("aria-valuemax", s.skinMaxHp);
+    $("nextFoeLine").textContent = "розбий скін — з’явиться випадковий зібраний · 👾 бос через " +
+      (BOSS_EVERY_CLICKS - s.clicksSinceBoss) + " кліків · 🦠 вірус через " + (VIRUS_EVERY_CLICKS - s.clicksSinceVirus);
+  } else {
+    var bar = $("foeBar");
+    if (!bar) return;
+    bar.style.width = Math.max(0, (foe.hp / foe.maxHp) * 100) + "%";
+    var fwrap = $("foeBarWrap");
+    fwrap.setAttribute("aria-valuenow", Math.ceil(foe.hp));
+    fwrap.setAttribute("aria-valuemax", foe.maxHp);
+    $("foeHpLine").innerHTML = "HP " + fmt(foe.hp) + " / " + fmt(foe.maxHp) + " · нагорода: " +
+      '<span class="yellow">+' + fmt(foe.rewardMoney) + " 💰</span>" +
+      (foe.rewardTickets > 0 ? '<span class="cyan"> +' + foe.rewardTickets + " 🎟️</span>" : "");
+    if (foe.kind === "boss"){
+      $("stolenLine").innerHTML = "💸 Вкрав уже: " + fmt(foe.stolen) + " 💰" +
+        '<span style="font-weight:normal;color:var(--dim)"> (краде ~' + fmtRate(foe.stealRate) +
+        " 💰/с, лікується на " + Math.round(BOSS_HEAL_FRACTION * 100) + "% вкраденого" +
+        (foe.stolen >= foe.stealCap ? ", більше вкрасти не може — наївся!" : "") + ")</span>";
+      $("bossNote").innerHTML = "перемога поверне вкрадене · гроші закінчаться — бос утече з ними · твої гроші: " +
+        '<span class="' + (s.money < foe.stealRate * 5 ? "bold red" : "yellow") + '">' + fmt(s.money) + " 💰</span>";
+      $("fleeBtn").textContent = "🏃 Втекти (бос забере вкрадені " + fmt(foe.stolen) + " 💰)";
+    } else {
+      $("virusTitle").textContent = "🦠 ВІРУС-ТЕЛЕПОРТЕР · лишилося " + Math.ceil(foe.timeLeft) + " с";
+    }
+  }
+  void now;
+}
+
+function targetPos(){ return (foe && foe.kind === "virus") ? foe.pos : { x:50, y:50 }; }
+
+function renderPets(){
+  var actives = activePets(s);
+  var pos = targetPos();
+  var sig = actives.map(function(p){ return p.uid; }).join(",") + "|" + pos.x.toFixed(1) + "," + pos.y.toFixed(1);
+  if (sig === renderedPetSig) return;
+  renderedPetSig = sig;
+  var radius = actives.length > 5 ? 104 : 118;
+  var html = actives.map(function(pet, i){
+    var angle = (i / Math.max(1, actives.length)) * Math.PI * 2 - Math.PI / 2;
+    var dx = Math.cos(angle), dy = Math.sin(angle);
+    return '<span class="pet-orbit' + (actives.length > 5 ? " small" : "") + '" aria-hidden="true" data-pet-uid="' + pet.uid +
+      '" data-dx="' + dx + '" data-dy="' + dy + '" style="left:calc(' + pos.x + "% + " + (dx * radius) + "px);top:calc(" +
+      pos.y + "% + " + (dy * radius) + 'px)"><span class="pet-fly" style="animation-delay:' + (i * 0.45) + 's">' +
+      pet.defId + "</span></span>";
+  }).join("");
+  $("petLayer").innerHTML = html;
+}
+
+function renderTarget(){
+  var btn = $("targetBtn");
+  var emoji = $("targetEmoji");
+  if (foe && foe.kind === "virus"){
+    btn.className = "target virus teleport-pop";
+    btn.style.left = foe.pos.x + "%";
+    btn.style.top = foe.pos.y + "%";
+    btn.style.filter = "drop-shadow(0 0 26px rgba(184,92,255,.65))";
+    btn.setAttribute("aria-label", "Розбивати вірус");
+    emoji.innerHTML = '<span class="foe-pulse">🦠</span>';
+    $("cracks").style.display = "none";
+    $("clickHint").textContent = "ЛОВИ ВІРУС!";
+  } else if (foe){
+    btn.className = "target";
+    btn.style.left = "50%"; btn.style.top = "50%";
+    btn.style.filter = "drop-shadow(0 0 26px rgba(255,49,49,.55))";
+    btn.setAttribute("aria-label", "Бити боса");
+    emoji.textContent = "👾";
+    $("cracks").style.display = "none";
+    $("clickHint").textContent = "БИЙ БОСА, ПОКИ Є ГРОШІ!";
+  } else {
+    btn.className = "target";
+    btn.style.left = "50%"; btn.style.top = "50%";
+    btn.style.filter = "drop-shadow(0 0 24px rgba(0,255,65,.35))";
+    btn.setAttribute("aria-label", "Клікати: " + SKINS[s.currentSkin].name);
+    emoji.textContent = s.currentSkin;
+    var pct = Math.max(0, Math.min(100, (s.skinHp / Math.max(1, s.skinMaxHp)) * 100));
+    $("cracks").style.display = pct < 75 ? "" : "none";
+    $("crack2").style.display = pct < 50 ? "" : "none";
+    $("crack3a").style.display = pct < 25 ? "" : "none";
+    $("crack3b").style.display = pct < 25 ? "" : "none";
+    $("clickHint").textContent = "КЛІКАЙ І РОЗБИВАЙ СКІН!";
+  }
+}
+
+function updateHud(){
+  var now = Date.now();
+  $("hudMoney").textContent = s.activeCurrency + " " + fmt(s.money);
+  $("hudTickets").textContent = "🎟️ " + s.tickets;
+  var golden = $("hudGolden");
+  golden.textContent = "🎫 " + s.goldenTickets;
+  golden.className = s.goldenTickets > 0 ? "yellow" : "dim";
+  $("hudKeys").textContent = "📎 " + s.keys.clip + " · 🗝️ " + s.keys.old + " · 🔑 " + s.keys.gold +
+    " · 🧩 " + fmt(totalFragments(s));
+  var income = baseClickIncome(s);
+  var idle = idleIncome(s) * penaltyMult(s, now);
+  var penaltyLeft = Math.max(0, Math.ceil((s.virusPenaltyUntil - now) / 1000));
+  $("incomeLine").innerHTML =
+    'за клік: <span class="bold accent">+' + fmtRate(income * comboMult(combo)) + " " + s.activeCurrency + "</span>" +
+    ' · пасивно: <span class="bold accent">' + fmtRate(idle) + " " + s.activeCurrency + "/с</span>" +
+    '<span class="formula">сила ' + clickPower(s) + " × скін ×" + skinMult(s) +
+    " × прокачка ×" + skinLevelMult(s, s.currentSkin).toFixed(2) +
+    " × валюта ×" + currencyMult(s) + " × фон ×" + bgMult(s) +
+    " × рівень ×" + levelMult(s).toFixed(2) + " × комбо ×" + comboMult(combo).toFixed(2) +
+    (penaltyLeft > 0 ? ' <span class="bold red">× вірус ×0.5 (ще ' + penaltyLeft + " с)</span>" : "") + "</span>";
+  $("lvlNum").textContent = s.level;
+  $("lvlMult").textContent = "×" + levelMult(s).toFixed(2);
+  var xpPct = Math.min(100, (s.xp / xpNeed(s.level)) * 100);
+  $("xpBar").style.width = xpPct + "%";
+  var xpWrap = $("xpBarWrap");
+  xpWrap.setAttribute("aria-valuenow", Math.floor(s.xp));
+  xpWrap.setAttribute("aria-valuemax", xpNeed(s.level));
+  $("xpText").textContent = "XP: " + Math.floor(s.xp) + " / " + xpNeed(s.level) + " · клік = +1 XP";
+  var soundBtn = $("soundBtn");
+  soundBtn.textContent = s.soundOn ? "🔊" : "🔇";
+  soundBtn.setAttribute("aria-label", s.soundOn ? "Вимкнути звук" : "Увімкнути звук");
+  var stats = $("panelStats");
+  if (stats) stats.textContent = "Anchak Games · кліків: " + fmt(s.totalClicks) +
+    " · розбито скінів: " + fmt(s.totalBreaks) + " · босів: " + s.bossesKilled + " · вірусів: " + s.virusesKilled;
+  var secretClicks = $("secretClicks");
+  if (secretClicks) secretClicks.textContent = fmt(s.totalClicks);
+}
+
+function refreshArena(){
+  renderScene();
+  renderStatus();
+  renderTarget();
+  renderPets();
+  updateHud();
+}
+
+/* ---------- панель ---------- */
+function raritySpan(rarity){
+  return '<span style="color:' + RARITY_COLOR[rarity] + '">(' + RARITY_LABEL[rarity] + ")</span>";
+}
+function shopBtn(label, desc, cost, kind, maxed){
+  return '<button type="button" class="btn shop" data-action="buy" data-kind="' + kind + '"' +
+    ' data-cost-money="' + cost + '"' + (maxed ? ' data-maxed="1"' : "") +
+    ' aria-label="' + esc(label) + ", ціна " + fmt(cost) + ' грошей">' +
+    '<span class="row"><span class="name">' + label + '</span><span class="price">' +
+    (maxed ? "МАКС" : fmt(cost) + " 💰") + "</span></span>" +
+    '<span class="desc">' + desc + '<span class="missing"></span></span></button>';
+}
+function caseBtn(label, priceText, contents, action, kind, costAttr, missingTpl, golden){
+  return '<button type="button" class="btn case' + (golden ? " golden" : "") + '" data-action="' + action +
+    '" data-kind="' + kind + '" ' + costAttr + ' data-missing="' + esc(missingTpl) + '"' +
+    ' aria-label="' + esc(label) + ", ціна " + esc(priceText) + '">' +
+    '<span class="row"><span class="name">' + label + '</span><span class="price">' + priceText + "</span></span>" +
+    '<span class="desc">' + contents + '<span class="missing"></span></span></button>';
+}
+function categoryCaseBtn(label, kind, contents){
+  var price = CASE_PRICES[kind];
+  return caseBtn(label, price + " 🎟️", contents, "case", kind,
+    'data-cost-tickets="' + price + '"',
+    " · не вистачає {n} 🎟️ — квитки дають бос, вірус і віхи (нижче)", false);
+}
+function petCopyNumber(pet){
+  var same = s.pets.filter(function(p){ return p.defId === pet.defId; });
+  for (var i = 0; i < same.length; i++) if (same[i].uid === pet.uid) return i + 1;
+  return 1;
+}
+function petCopies(pet){ return s.pets.filter(function(p){ return p.defId === pet.defId; }).length; }
+function petUpgradeBtn(pet, kind){
+  var cost = kind === "power" ? petPowerCost(pet) : petSpeedCost(pet);
+  var copy = petCopies(pet) > 1 ? " №" + petCopyNumber(pet) : "";
+  var label = kind === "power"
+    ? "💪 сила " + pet.powerLvl + "→" + (pet.powerLvl + 1)
+    : "⚡ швидкість " + pet.speedLvl + "→" + (pet.speedLvl + 1);
+  return '<button type="button" class="mini-btn upgrade" data-action="pet-upgrade" data-kind="' + kind +
+    '" data-uid="' + pet.uid + '" data-cost-money="' + cost + '"' +
+    ' aria-label="Прокачати ' + (kind === "power" ? "силу удару" : "швидкість удару") + " пета " +
+    PETS[pet.defId].name + copy + " за " + fmt(cost) + ' грошей">' + label + " · " + fmt(cost) + " 💰</button>";
+}
+
+function panelHtml(){
+  var actives = activePets(s);
+  var nextSecret = null;
+  for (var i = 0; i < SECRETS.length; i++){
+    if (s.secretsFound.indexOf(SECRETS[i].clicks) === -1){ nextSecret = SECRETS[i]; break; }
+  }
+  var h = "";
+  h += "<h1>🖱️ CLICKER</h1>";
+  h += '<p class="small" id="panelStats"></p>';
+
+  h += '<h2>🛒 МАГАЗИН</h2><div class="col">';
+  h += shopBtn("⚡ Сила кліку",
+    "сила " + clickPower(s) + " → " + (clickPower(s) + 1) + " (базовий дохід за клік до множників)",
+    clickCost(s), "click", false);
+  h += shopBtn("🎯 Шанс криту",
+    critChance(s) >= 50 ? "крит " + critChance(s) + "% — максимум"
+      : "крит " + critChance(s) + "% → " + (critChance(s) + 3) + "% (крит = ×" + critMult(s) + " доходу і шкоди)",
+    critCost(s), "crit", critChance(s) >= 50);
+  h += shopBtn("🤖 Автоклік",
+    "пасивно " + s.autoLvl + " → " + (s.autoLvl + 1) + " 💰/с базово (× фон і рівень), працює й офлайн",
+    autoCost(s), "auto", false);
+  h += shopBtn("💥 Сила криту",
+    critMult(s) >= 10 ? "крит ×" + critMult(s) + " — максимум"
+      : "крит ×" + critMult(s) + " → ×" + (critMult(s) + 1) + " (шанс зараз " + critChance(s) + "%)",
+    critPowCost(s), "critPow", critMult(s) >= 10);
+  h += "</div>";
+
+  h += '<h2 class="cyan">📦 КЕЙСИ</h2>';
+  h += '<p class="small" style="margin-bottom:8px">Категорійні кейси за квитки 🎟️: звичайне 55% · рідкісне 28% · епічне 12% · легендарне 5%. Дублікат пета додається окремим екземпляром у колекцію, решти — дає 🧩 крихти.</p>';
+  h += '<div class="col">';
+  h += categoryCaseBtn("👕 Кейс скіна", "skin", "скін випадкової рідкості за шансами вище");
+  h += categoryCaseBtn("🐾 Кейс пета", "pet", "пет; дублікат стане окремим петом для слота");
+  h += categoryCaseBtn("🖼️ Кейс фону", "bg", "фон-сцена з бонусом до доходу");
+  h += categoryCaseBtn("🍬 Кейс валюти", "currency", "валюта-предмет із бонусом до кліку");
+  h += "</div>";
+
+  h += '<h3 class="yellow">⭐ КЕЙСИ РІВНІВ</h3><div class="col">';
+  h += caseBtn(TIER_CASES.rare.label, TIER_CASES.rare.priceText, TIER_CASES.rare.contents,
+    "tier", "rare", 'data-cost-tickets="3"', " · не вистачає {n} 🎟️", false);
+  h += caseBtn(TIER_CASES.epic.label, TIER_CASES.epic.priceText, TIER_CASES.epic.contents,
+    "tier", "epic", 'data-cost-tickets="7"', " · не вистачає {n} 🎟️", false);
+  h += caseBtn(TIER_CASES.legendary.label, TIER_CASES.legendary.priceText, TIER_CASES.legendary.contents,
+    "tier", "legendary", 'data-cost-golden="1"',
+    " · немає золотого квитка 🎫 — він не купується, джерела нижче", true);
+  h += "</div>";
+
+  h += '<div class="info-box"><p class="bold cyan">🎟️ Звідки беруться квитки:</p><ul>' +
+    "<li><span style=\"color:var(--text)\">👾 Бос</span> кожні " + BOSS_EVERY_CLICKS + " кліків → +1 🎟️ (кожен 5-й → +2 🎟️ і 🎫)</li>" +
+    "<li><span style=\"color:var(--text)\">🦠 Вірус</span> кожні " + VIRUS_EVERY_CLICKS + " кліків → гроші, кожен 3-й → +1 🎟️</li>" +
+    "<li><span style=\"color:var(--text)\">⭐ Кожен 5-й рівень</span> → +1 🎟️, кожен 10-й → ще й 🎫</li>" +
+    "<li><span style=\"color:var(--text)\">🔐 Секрети</span> за кліки: 777 → +2 🎟️, 5 000 → +5 🎟️, 10 000 → +5 🎟️</li>" +
+    "<li><span class=\"yellow\">🎫 Золотий квиток</span> не купується: кожен 5-й бос гарантовано, 8% шанс з інших босів, 3% з віруса, секрети й кожен 10-й рівень</li>" +
+    "</ul></div>";
+
+  h += '<details id="caseContents"><summary>Вміст кейсів: усі предмети</summary>';
+  h += '<p class="dhead">👕 Скіни</p><ul>' + SKIN_IDS.filter(function(id){ return id !== "🔒"; }).map(function(id){
+    var d = SKINS[id];
+    return "<li>" + id + " " + d.name + " — ×" + d.mult + " " + raritySpan(d.rarity) + "</li>";
+  }).join("") + "</ul>";
+  h += '<p class="dhead">🐾 Пети</p><ul>' + PET_IDS.map(function(id){
+    var d = PETS[id];
+    return "<li>" + id + " " + d.name + " — +" + d.income + " 💰/с " + raritySpan(d.rarity) + "</li>";
+  }).join("") + "</ul>";
+  h += '<p class="dhead">🍬 Валюти</p><ul>' + CURRENCY_IDS.filter(function(id){ return id !== "💰"; }).map(function(id){
+    var d = CURRENCIES[id];
+    return "<li>" + id + " " + d.name + " — ×" + d.mult + " " + raritySpan(d.rarity) + "</li>";
+  }).join("") + "</ul>";
+  h += '<p class="dhead">🖼️ Фони</p><ul>' + BG_IDS.filter(function(id){ return id !== "Default"; }).map(function(id){
+    var d = BACKGROUNDS[id];
+    return "<li>" + d.emoji + " " + d.label + " — ×" + d.mult + " " + raritySpan(d.rarity) + "</li>";
+  }).join("") + "</ul>";
+  h += '<p style="margin-top:8px">Секретні речі випадають тільки з 👑 легендарного, 🌌 містичного й 🌠 золотого містичного кейсів.</p></details>';
+
+  h += "<h2>🔐 КЛЮЧІ</h2>";
+  h += '<p class="small" style="margin-bottom:8px">Ключі — не валюта: їх не можна купити, тільки знайти в грі. Кожен відкриває свій особливий кейс.</p>';
+  h += '<div class="col">' + KEY_IDS.map(function(keyId){
+    var def = KEYS[keyId];
+    var count = s.keys[keyId];
+    var caseKind = keyId === "clip" ? "bonus" : keyId === "old" ? "mystic" : "goldenMystic";
+    return '<div class="key-card' + (count > 0 ? " has" : "") + '">' +
+      '<div class="key-head"><span style="font-size:30px">' + def.emoji + '</span>' +
+      '<span style="flex:1;font-size:14px"><span class="bold">' + def.name + "</span> " +
+      '<span class="' + (count > 0 ? "bold yellow" : "dim") + '">×' + count + "</span>" +
+      '<span class="small" style="display:block">відкриває: ' + def.opens + "</span>" +
+      '<span class="small" style="display:block">звідки: ' + def.source + "</span></span></div>" +
+      caseBtn(TIER_CASES[caseKind].label, TIER_CASES[caseKind].priceText, TIER_CASES[caseKind].contents,
+        "tier", caseKind, 'data-cost-key="' + keyId + '"', " · ключа поки немає", count > 0) +
+      "</div>";
+  }).join("") + "</div>";
+
+  h += "<h2>🎒 СКІНИ</h2>";
+  h += '<p class="small" style="margin-bottom:8px">Скін не можна міняти вручну: розбий поточний кліками й ударами петів — і випадково з’явиться інший зібраний (кращі — частіше). Розбиття дає гроші, 🧩 крихти й +8 XP. Крихтами прокачуй скіни: +25% за рівень.</p>';
+  h += '<div class="col">' + SKIN_IDS.map(function(id){
+    var def = SKINS[id];
+    var unlocked = s.unlockedSkins.indexOf(id) !== -1;
+    var lvl = skinLevel(s, id);
+    var cost = skinUpgradeCost(lvl);
+    var have = s.fragments[id] || 0;
+    var active = s.currentSkin === id;
+    return '<div class="card' + (active ? " active" : "") + (unlocked ? "" : " locked") + '">' +
+      '<span class="emoji">' + (unlocked ? id : "❔") + "</span>" +
+      '<span class="info"><span class="bold">' + (unlocked ? def.name : "???") + "</span> " + raritySpan(def.rarity) +
+      '<span class="sub">' + (unlocked
+        ? "×" + def.mult + " · рівень " + lvl + " (×" + skinLevelMult(s, id).toFixed(2) + ") · 🧩 " + have + "/" + cost +
+          " · шанс появи " + skinSpawnChance(s, id) + "%"
+        : def.rarity === "secret" ? "секретний: тільки з легендарного/містичних кейсів" : "випадає з кейсів") +
+      "</span></span>" +
+      (active ? '<span class="bold accent" style="font-size:14px">на арені</span>' : "") +
+      (unlocked
+        ? '<button type="button" class="mini-btn upgrade" data-action="upgrade-skin" data-id="' + id +
+          '" data-frag-id="' + id + '" data-frag-cost="' + cost + '"' +
+          ' aria-label="Прокачати скін ' + def.name + " за " + cost + ' крихт">⬆️ ' + cost + " 🧩</button>"
+        : "") +
+      "</div>";
+  }).join("") + "</div>";
+
+  h += '<h2>🐾 ПЕТИ <span class="small" style="font-weight:normal">(активних: ' + actives.length + "/" + s.petSlots +
+    " слотів, усього петів: " + s.pets.length + ")</span></h2>";
+  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Сила й швидкість удару прокачуються окремо для кожного екземпляра, продаж — тільки з підтвердженням.</p>';
+  if (s.petSlots < MAX_PET_SLOTS){
+    h += '<button type="button" class="btn case" data-action="buy-slot" data-cost-money="' + slotCost(s.petSlots) +
+      '" style="margin-bottom:8px" aria-label="Купити слот для пета за ' + fmt(slotCost(s.petSlots)) + ' грошей">' +
+      '<span class="row"><span class="name">➕ Слот для пета (' + s.petSlots + " → " + (s.petSlots + 1) + ')</span>' +
+      '<span class="price">' + fmt(slotCost(s.petSlots)) + " 💰</span></span>" +
+      '<span class="desc">ціна слотів росте ×10 за кожен наступний, максимум ' + MAX_PET_SLOTS +
+      '<span class="missing"></span></span></button>';
+  } else {
+    h += '<p class="small" style="margin-bottom:8px">Слотів максимум: ' + MAX_PET_SLOTS + ".</p>";
+  }
+  if (!s.pets.length){
+    h += '<p style="font-size:14px;color:var(--dim)">Поки порожньо. Перший пет — з кейса за 3 🎟️, квитки дає бос.</p>';
+  } else {
+    h += '<div class="col">' + s.pets.map(function(pet){
+      var def = PETS[pet.defId];
+      var copy = petCopies(pet) > 1 ? " №" + petCopyNumber(pet) : "";
+      return '<div class="pet-card' + (pet.active ? " active" : "") + '">' +
+        '<div class="pet-head"><span style="font-size:30px">' + pet.defId + "</span>" +
+        '<span style="flex:1;font-size:14px"><span class="bold">' + def.name + copy + "</span> " + raritySpan(def.rarity) +
+        '<span class="small" style="display:block">удар +' + fmt(petHitBase(pet) * bgMult(s) * levelMult(s)) + " " + s.activeCurrency +
+        " кожні " + petInterval(pet).toFixed(2) + " с · " + fmtRate(petDps(s, pet)) + " " + s.activeCurrency + "/с</span></span>" +
+        '<button type="button" class="mini-btn' + (pet.active ? " on" : "") + '" data-action="toggle-pet" data-uid="' + pet.uid +
+        '" aria-label="' + (pet.active ? "Вимкнути" : "Увімкнути") + " пета " + def.name + copy + '">' +
+        (pet.active ? "активний" : "увімкнути") + "</button></div>" +
+        '<div class="pet-actions">' + petUpgradeBtn(pet, "power") + petUpgradeBtn(pet, "speed") +
+        '<button type="button" class="mini-btn sell" data-action="sell-pet" data-uid="' + pet.uid +
+        '" aria-label="Продати пета ' + def.name + copy + " за " + fmt(petSellPrice(pet)) + ' грошей">💰 продати за ' +
+        fmt(petSellPrice(pet)) + "</button></div></div>";
+    }).join("") + "</div>";
+  }
+
+  h += "<h2>🍬 ВАЛЮТИ</h2>";
+  h += '<p class="small" style="margin-bottom:8px">Валюта — це предмети: цукерки, печиво, вареники… Вибрана валюта множить дохід за клік і показується біля цифр «+N» на арені.</p>';
+  h += '<div class="col">' + CURRENCY_IDS.map(function(id){
+    var def = CURRENCIES[id];
+    var unlocked = s.unlockedCurrencies.indexOf(id) !== -1;
+    var active = s.activeCurrency === id;
+    return '<div class="card' + (active ? " active-yellow" : "") + (unlocked ? "" : " locked") + '">' +
+      '<span class="emoji">' + (unlocked ? id : "❔") + "</span>" +
+      '<span class="info"><span class="bold">' + (unlocked ? def.name : "???") + "</span> " + raritySpan(def.rarity) +
+      '<span class="sub">' + (unlocked ? "×" + def.mult + " до доходу за клік"
+        : def.rarity === "secret" ? "секретна: тільки зі спеціальних кейсів" : "випадає з кейсів") + "</span></span>" +
+      (unlocked && !active
+        ? '<button type="button" class="mini-btn" data-action="select-currency" data-id="' + id +
+          '" aria-label="Вибрати валюту ' + def.name + '">Вибрати</button>'
+        : "") +
+      (active ? '<span class="bold yellow" style="font-size:14px">вибрана</span>' : "") +
+      "</div>";
+  }).join("") + "</div>";
+
+  h += "<h2>🖼️ ФОНИ-СЦЕНИ</h2>";
+  h += '<p class="small" style="margin-bottom:8px">Кожен фон — жива сцена на арені: місто, вулкан, галактика… І свій бонус до всього доходу.</p>';
+  h += '<div class="col">' + BG_IDS.map(function(id){
+    var def = BACKGROUNDS[id];
+    var unlocked = s.unlockedBgs.indexOf(id) !== -1;
+    var active = s.activeBg === id;
+    return '<div class="card' + (active ? " active" : "") + (unlocked ? "" : " locked") + '">' +
+      '<span class="bg-thumb" aria-hidden="true">' +
+      (unlocked ? '<span class="scaled">' + bgSceneHtml(id) + "</span>" : '<span class="locked-mark">❔</span>') +
+      "</span>" +
+      '<span class="info"><span class="bold">' + (unlocked ? def.emoji + " " + def.label : "???") + "</span> " + raritySpan(def.rarity) +
+      '<span class="sub">' + (unlocked ? "×" + def.mult + " до всього доходу"
+        : def.rarity === "secret" ? "секретний: тільки зі спеціальних кейсів" : "випадає з кейсів") + "</span></span>" +
+      (unlocked && !active
+        ? '<button type="button" class="mini-btn" data-action="select-bg" data-id="' + id +
+          '" aria-label="Обрати фон ' + def.label + '">Обрати</button>'
+        : "") +
+      (active ? '<span class="bold accent" style="font-size:14px">активний</span>' : "") +
+      "</div>";
+  }).join("") + "</div>";
+
+  h += '<h2>🔐 СЕКРЕТНА СИСТЕМА</h2><div class="secret-box">';
+  h += '<p>Кліків усього: <span class="bold" id="secretClicks">' + fmt(s.totalClicks) + "</span></p>";
+  if (nextSecret){
+    h += '<p class="dim" style="margin-top:4px">Наступний секрет: <span class="bold" style="color:var(--text)">' +
+      fmt(nextSecret.clicks) + " кліків</span> (ще " + fmt(nextSecret.clicks - s.totalClicks) + ") → нагорода " + nextSecret.reward + "</p>";
+  } else {
+    h += '<p class="accent" style="margin-top:4px">Усі секрети відкрито! 🏆</p>';
+  }
+  h += "<ul>" + SECRETS.map(function(sec){
+    var done = s.secretsFound.indexOf(sec.clicks) !== -1;
+    return '<li class="' + (done ? "done" : "") + '">' + (done ? "✅" : "🔒") + " " + fmt(sec.clicks) + " кліків → " + sec.reward + "</li>";
+  }).join("") + "</ul></div>";
+
+  h += '<details class="howto" id="howTo" style="margin-top:24px"><summary>❓ Як грати</summary><ul>' +
+    "<li>Клікай по скіну — отримуй валюту й XP. Скін має міцність і тріскається; розбився — з’явиться випадковий зібраний, кращі частіше. Вручну скін не міняється!</li>" +
+    "<li>Швидкі кліки тримають 🔥 комбо: +1% доходу за комбо, максимум +100%.</li>" +
+    "<li>👾 Бос кожні " + BOSS_EVERY_CLICKS + " кліків і БЕЗ таймера: він поступово краде твої гроші й лікується " +
+      Math.round(BOSS_HEAL_FRACTION * 100) + "% вкраденого. Встигни вбити, поки гроші не закінчилися, — перемога поверне вкрадене + нагороду. Гроші скінчилися або втік сам — бос забирає вкрадене.</li>" +
+    "<li>🦠 Вірус кожні " + VIRUS_EVERY_CLICKS + " кліків на " + VIRUS_TIME_SEC + " с — окремий об’єкт, який телепортується після кожного твого влучання. Не розбив — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
+    "<li>🎟️ Квитки — на категорійні кейси (скін 1, фон 2, валюта 2, пет 3) і кейси рівнів: 🎁 рідкісний 3, 💎 епічний 7.</li>" +
+    "<li>🎫 Золотий квиток не купується: кожен 5-й бос, рідкісні дропи, секрети. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
+    "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса, 🗝️ старий і 🔑 золотий ключ із босів. Кожен відкриває свій кейс у розділі «Ключі».</li>" +
+    "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10.</li>" +
+    "<li>🖼️ Фони — живі сцени (місто, вулкан, сяйво…) із бонусом до доходу. 🍬 Валюти-предмети множать клік і світяться біля «+N».</li>" +
+    "<li>Рівні дають +5% доходу кожен і 🧩 крихти; автоклік і пети заробляють самі, навіть офлайн (50%, до 8 годин).</li>" +
+    "</ul></details>";
+
+  h += '<p class="small" id="saveNote" style="margin-top:24px"></p>';
+  h += '<div class="footer-btns">' +
+    '<button type="button" class="reset-btn" data-action="reset-open">🗑️ Скинути прогрес</button>' +
+    '<button type="button" class="download-btn" data-action="download">⬇️ Завантажити index.html для GitHub</button>' +
+    "</div>";
+  return h;
+}
+
+function renderPanel(){
+  var panel = $("panel");
+  var openIds = [];
+  panel.querySelectorAll("details[open]").forEach(function(d){ if (d.id) openIds.push(d.id); });
+  var scroll = panel.scrollTop;
+  panel.innerHTML = panelHtml();
+  openIds.forEach(function(id){ var d = $(id); if (d) d.setAttribute("open", ""); });
+  panel.scrollTop = scroll;
+  panelDirtyAt = Date.now();
+  panelPending = false;
+  updateSaveNote();
+  refreshAffordability();
+  updateHud();
+}
+function requestPanel(){
+  if (Date.now() - panelDirtyAt > 900) renderPanel();
+  else panelPending = true;
+}
+function updateSaveNote(){
+  var el = $("saveNote");
+  if (!el) return;
+  el.textContent = storageOk
+    ? "💾 Прогрес зберігається автоматично в цьому браузері"
+    : "⚠️ Браузер не дає зберігати прогрес — після закриття вкладки він зникне";
+}
+
+function refreshAffordability(){
+  var panel = $("panel");
+  if (!panel) return;
+  panel.querySelectorAll("button[data-cost-money],button[data-cost-tickets],button[data-cost-golden],button[data-cost-key],button[data-frag-cost]")
+    .forEach(function(btn){
+      var afford = true, missing = 0;
+      if (btn.hasAttribute("data-maxed")) afford = false;
+      else if (btn.hasAttribute("data-cost-money")){
+        var cost = parseFloat(btn.getAttribute("data-cost-money"));
+        afford = s.money >= cost; missing = Math.ceil(cost - s.money);
+      } else if (btn.hasAttribute("data-cost-tickets")){
+        var tc = parseFloat(btn.getAttribute("data-cost-tickets"));
+        afford = s.tickets >= tc; missing = tc - s.tickets;
+      } else if (btn.hasAttribute("data-cost-golden")){
+        afford = s.goldenTickets >= 1; missing = 1;
+      } else if (btn.hasAttribute("data-cost-key")){
+        afford = s.keys[btn.getAttribute("data-cost-key")] >= 1; missing = 1;
+      } else if (btn.hasAttribute("data-frag-cost")){
+        var have = s.fragments[btn.getAttribute("data-frag-id")] || 0;
+        var fc = parseFloat(btn.getAttribute("data-frag-cost"));
+        afford = have >= fc; missing = fc - have;
+        btn.classList.toggle("can-upgrade", afford);
+      }
+      btn.disabled = !afford;
+      btn.classList.toggle("afford", afford);
+      var missEl = btn.querySelector(".missing");
+      if (missEl){
+        if (afford || btn.hasAttribute("data-maxed")) missEl.textContent = "";
+        else {
+          var tpl = btn.getAttribute("data-missing") || " · не вистачає {n} 💰";
+          missEl.textContent = tpl.replace("{n}", fmt(missing));
+        }
+      }
+    });
+}
+
+/* ---------- дії ---------- */
+function afterAction(){
+  renderPanel();
+  refreshArena();
+  persist();
+}
+
+function buy(kind){
+  var costs = { click: clickCost(s), crit: critCost(s), auto: autoCost(s), critPow: critPowCost(s) };
+  var cost = costs[kind];
+  if (s.money < cost) return;
+  if (kind === "crit" && critChance(s) >= 50) return;
+  if (kind === "critPow" && critMult(s) >= 10) return;
+  s.money -= cost;
+  if (kind === "click"){ s.clickLvl += 1; toast("⚡ Сила кліку тепер " + clickPower(s)); }
+  if (kind === "crit"){ s.critLvl += 1; toast("🎯 Шанс криту тепер " + critChance(s) + "%"); }
+  if (kind === "auto"){ s.autoLvl += 1; toast("🤖 Автоклік: +" + s.autoLvl + " 💰/с базово"); }
+  if (kind === "critPow"){ s.critPowLvl += 1; toast("💥 Сила криту тепер ×" + critMult(s)); }
+  if (s.soundOn) beep(660, 0.1);
+  afterAction();
+}
+
+function openCategoryCase(kind){
+  var price = CASE_PRICES[kind];
+  if (s.tickets < price) return;
+  s.tickets -= price;
+  var rarity = rollFromTable(RARITY_CHANCES);
+  var res = grantItem(s, kind, rarity);
+  s = res.st;
+  toast(res.msg);
+  if (s.soundOn){ beep(880, 0.12); setTimeout(function(){ beep(1174, 0.15); }, 110); }
+  afterAction();
+}
+
+function openTierCase(kind){
+  if (kind === "rare"){ if (s.tickets < 3) return; s.tickets -= 3; }
+  if (kind === "epic"){ if (s.tickets < 7) return; s.tickets -= 7; }
+  if (kind === "legendary"){ if (s.goldenTickets < 1) return; s.goldenTickets -= 1; }
+  if (kind === "mystic"){ if (s.keys.old < 1) return; s.keys.old -= 1; }
+  if (kind === "goldenMystic"){ if (s.keys.gold < 1) return; s.keys.gold -= 1; }
+  if (kind === "bonus"){ if (s.keys.clip < 1) return; s.keys.clip -= 1; }
+  var msgs = [];
+  if (kind === "bonus"){
+    var moneyGain = Math.ceil(rawClickIncome(s) * 25 + 100);
+    s.money += moneyGain;
+    s.fragments[s.currentSkin] = (s.fragments[s.currentSkin] || 0) + 5;
+    msgs.push("📎 Бонусний кейс: +" + fmt(moneyGain) + " 💰 і +5 🧩 крихт активному скіну");
+    if (Math.random() < 0.3){ s.tickets += 1; msgs.push("🎟️ Усередині ще й квиток! +1 🎟️"); }
+  } else {
+    var category = pick(["skin", "pet", "bg", "currency"]);
+    var rarity = rollFromTable(TIER_CASES[kind].rarityTable);
+    var res = grantItem(s, category, rarity);
+    s = res.st;
+    msgs.push(TIER_CASES[kind].label + " (" + CATEGORY_LABEL[category] + "): " + res.msg);
+    if (kind === "legendary" && Math.random() < 0.15){
+      s.keys.gold += 1;
+      msgs.push("✨ На дні кейса блиснуло: 🔑 ЗОЛОТИЙ КЛЮЧ!");
+    }
+    if (kind === "mystic" || kind === "goldenMystic"){
+      var frags = kind === "goldenMystic" ? 15 : 10;
+      s.fragments[s.currentSkin] = (s.fragments[s.currentSkin] || 0) + frags;
+      msgs.push("🧩 Ще +" + frags + " крихт активному скіну");
+    }
+    if (kind === "goldenMystic" && Math.random() < 0.2){
+      s.goldenTickets += 1;
+      msgs.push("✨ І ще 🎫 золотий квиток!");
+    }
+  }
+  toastAll(msgs);
+  if (s.soundOn){ beep(880, 0.12); setTimeout(function(){ beep(1318, 0.18); }, 110); }
+  afterAction();
+}
+
+function upgradeSkin(id){
+  var lvl = skinLevel(s, id);
+  var cost = skinUpgradeCost(lvl);
+  var have = s.fragments[id] || 0;
+  if (have < cost) return;
+  s.fragments[id] = have - cost;
+  s.skinLevels[id] = lvl + 1;
+  toast("⬆️ " + id + " " + SKINS[id].name + " — рівень " + (lvl + 1) +
+    ", множник прокачки ×" + (1 + 0.25 * lvl).toFixed(2));
+  if (s.soundOn) beep(990, 0.12);
+  afterAction();
+}
+
+function findPet(uid){
+  for (var i = 0; i < s.pets.length; i++) if (s.pets[i].uid === uid) return s.pets[i];
+  return null;
+}
+function togglePet(pet){
+  if (pet.active){
+    pet.active = false;
+    delete nextPetAttackAt[pet.uid];
+  } else if (activePets(s).length < s.petSlots){
+    pet.active = true;
+  } else {
+    toast("🐾 Усі слоти зайняті (" + s.petSlots + "). Купи ще слот — дублікати теж можуть битися разом!");
+    return;
+  }
+  renderedPetSig = null;
+  afterAction();
+}
+function buySlot(){
+  if (s.petSlots >= MAX_PET_SLOTS) return;
+  var cost = slotCost(s.petSlots);
+  if (s.money < cost) return;
+  s.money -= cost;
+  s.petSlots += 1;
+  toast("🐾 Новий слот для пета! Тепер слотів: " + s.petSlots + "/" + MAX_PET_SLOTS);
+  if (s.soundOn) beep(990, 0.12);
+  afterAction();
+}
+function upgradePet(pet, kind){
+  var cost = kind === "power" ? petPowerCost(pet) : petSpeedCost(pet);
+  if (s.money < cost) return;
+  s.money -= cost;
+  if (kind === "power") pet.powerLvl += 1; else pet.speedLvl += 1;
+  var name = pet.defId + " " + PETS[pet.defId].name + (petCopies(pet) > 1 ? " №" + petCopyNumber(pet) : "");
+  toast(kind === "power"
+    ? "💪 " + name + ": сила удару рівень " + pet.powerLvl + ", удар +" +
+      fmt(petHitBase(pet) * bgMult(s) * levelMult(s)) + " " + s.activeCurrency
+    : "⚡ " + name + ": швидкість рівень " + pet.speedLvl + ", удар кожні " + petInterval(pet).toFixed(2) + " с");
+  if (s.soundOn) beep(990, 0.12);
+  afterAction();
+}
+function sellPet(pet){
+  var price = petSellPrice(pet);
+  delete nextPetAttackAt[pet.uid];
+  s.money += price;
+  s.pets = s.pets.filter(function(p){ return p.uid !== pet.uid; });
+  renderedPetSig = null;
+  toast("💰 " + pet.defId + " " + PETS[pet.defId].name + " продано за +" + fmt(price) + " 💰");
+  if (s.soundOn) beep(660, 0.12);
+  afterAction();
+}
+function resetGame(){
+  var soundOn = s.soundOn;
+  s = freshState(soundOn);
+  foe = null;
+  combo = 0;
+  nextPetAttackAt = {};
+  renderedPetSig = null;
+  renderedStatusMode = null;
+  $("particleLayer").innerHTML = "";
+  $("breakLayer").innerHTML = "";
+  try { window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* ігноруємо */ }
+  persist();
+  renderPanel();
+  refreshArena();
+  toast("🗑️ Прогрес скинуто. Нова гра!");
+}
+function fleeBoss(){
+  if (!foe || foe.kind !== "boss") return;
+  var stolen = foe.stolen;
+  s.clicksSinceBoss = Math.floor(BOSS_EVERY_CLICKS / 2);
+  foe = null;
+  renderedPetSig = null;
+  toast("🏃 Ти втік від боса. Він забрав вкрадені " + fmt(stolen) + " 💰, наступний бос — за 50 кліків.");
+  if (s.soundOn) beep(220, 0.2);
+  refreshArena();
+  persist();
+}
+
+/* ---------- модалки ---------- */
+function closeModal(){ $("modalRoot").innerHTML = ""; }
+function showModal(html){
+  $("modalRoot").innerHTML = '<div class="modal-wrap">' + html + "</div>";
+}
+function showOfflineModal(){
+  showModal('<div class="modal" role="dialog" aria-label="Офлайн-дохід">' +
+    '<div class="big">🤖</div><h2>Поки тебе не було</h2>' +
+    "<p>Автоклік і пети заробили <span class=\"bold yellow\">+" + fmt(offlineGain) +
+    " 💰</span> (50% ставки, максимум за 8 годин).</p>" +
+    '<div class="actions"><button type="button" class="btn-accent" data-modal="close">Забрати</button></div></div>');
+}
+function showSellModal(pet){
+  var def = PETS[pet.defId];
+  var copy = petCopies(pet) > 1 ? " №" + petCopyNumber(pet) : "";
+  showModal('<div class="modal warn" role="dialog" aria-label="Продати пета">' +
+    '<div class="big" style="font-size:60px">' + pet.defId + "</div>" +
+    "<h2>Справді продати " + def.name + copy + "?</h2>" +
+    "<p>" + raritySpan(def.rarity) + " пет (сила " + pet.powerLvl + ", швидкість " + pet.speedLvl +
+    ") піде назавжди разом із прокачкою. Інші екземпляри лишаться. Ти отримаєш " +
+    '<span class="bold yellow">+' + fmt(petSellPrice(pet)) + " 💰</span>.</p>" +
+    '<div class="actions"><button type="button" class="btn-ghost" data-modal="close">Ні, лишити</button>' +
+    '<button type="button" class="btn-yellow" data-modal="sell-confirm" data-uid="' + pet.uid + '">Так, продати</button></div></div>');
+}
+function showResetModal(){
+  showModal('<div class="modal danger" role="dialog" aria-label="Скинути прогрес">' +
+    '<div class="big">⚠️</div><h2>Скинути весь прогрес?</h2>' +
+    "<p>Гроші, квитки, золоті квитки, ключі, рівень, скіни, пети, валюти й фони зникнуть назавжди. Скасувати не можна.</p>" +
+    '<div class="actions"><button type="button" class="btn-ghost" data-modal="close">Скасувати</button>' +
+    '<button type="button" class="btn-red" data-modal="reset-confirm">Так, скинути</button></div></div>');
+}
+
+/* ---------- клік ---------- */
+function handleClick(e){
+  var zone = $("zone");
+  var rect = zone.getBoundingClientRect();
+  var x = e.clientX ? ((e.clientX - rect.left) / rect.width) * 100 : 50;
+  var y = e.clientY ? ((e.clientY - rect.top) / rect.height) * 100 : 50;
+  lastClickAt = Date.now();
+  combo += 1;
+  var crit = Math.random() * 100 < critChance(s);
+  var dmg = baseClickIncome(s) * comboMult(combo) * (crit ? critMult(s) : 1);
+  var events = [];
+  var structural = false;
+  s.totalClicks += 1;
+
+  var inner = $("targetInner");
+  inner.classList.remove("skin-hit", "boss-hit");
+  void inner.offsetWidth;
+  inner.classList.add(foe ? "boss-hit" : "skin-hit");
+
+  if (foe){
+    foe.hp -= dmg;
+    var xpRes = applyXp(s, 2);
+    s = xpRes.st; events = events.concat(xpRes.events);
+    if (xpRes.events.length) structural = true;
+    addParticle(x, y, "-" + fmt(dmg), crit);
+    if (s.soundOn) beep(crit ? 700 : 300, 0.06);
+    if (foe.hp <= 0){
+      var res = killFoe(s, foe);
+      s = res.st;
+      events = res.events.concat(events);
+      foe = null;
+      renderedPetSig = null;
+      structural = true;
+      if (s.soundOn){ beep(880, 0.15); setTimeout(function(){ beep(1320, 0.2); }, 120); }
+    } else if (foe.kind === "virus"){
+      foe.pos = randomVirusPos(foe.pos);
+      foe.teleports += 1;
+      renderedPetSig = null;
+      if (s.soundOn) setTimeout(function(){ beep(980, 0.05); }, 40);
+    }
+  } else {
+    s.money += dmg;
+    s.skinHp -= dmg;
+    s.clicksSinceBoss += 1;
+    s.clicksSinceVirus += 1;
+    var xp2 = applyXp(s, 1);
+    s = xp2.st; events = events.concat(xp2.events);
+    if (xp2.events.length) structural = true;
+    addParticle(x, y, "+" + fmt(dmg) + " " + s.activeCurrency, crit);
+    if (s.soundOn) beep(crit ? 700 : 440, crit ? 0.12 : 0.05);
+    if (s.skinHp <= 0){
+      var breakXp = applyXp(s, 8);
+      var bres = breakSkin(breakXp.st);
+      s = bres.st;
+      events = bres.events.concat(events, breakXp.events);
+      showBreak(bres.brokenId);
+      structural = true;
+      if (s.soundOn) beep(180, 0.25);
+    }
+  }
+
+  var secretRes = checkSecrets(s);
+  s = secretRes.st;
+  if (secretRes.events.length) structural = true;
+  events = events.concat(secretRes.events);
+
+  var spawn = null;
+  if (!foe && s.clicksSinceBoss >= BOSS_EVERY_CLICKS){
+    spawn = spawnFoe(s, "boss");
+    s.clicksSinceVirus = Math.min(s.clicksSinceVirus, 40);
+  } else if (!foe && s.clicksSinceVirus >= VIRUS_EVERY_CLICKS){
+    spawn = spawnFoe(s, "virus");
+  }
+
+  toastAll(events);
+  if (spawn){
+    foe = spawn;
+    renderedPetSig = null;
+    var ticketText = spawn.rewardTickets > 0 ? " і +" + spawn.rewardTickets + " 🎟️" : "";
+    toast(spawn.kind === "boss"
+      ? "👾 БОС! Таймера немає, але він краде ~" + fmt(spawn.stealRate) +
+        " 💰/с і лікується вкраденим. Вбий, поки гроші не закінчилися! Нагорода: повернення вкраденого + " +
+        fmt(spawn.rewardMoney) + " 💰" + ticketText
+      : "🦠 ВІРУС! Він телепортується після кожного влучання — встигни розбити за " + VIRUS_TIME_SEC +
+        " с! Нагорода: +" + fmt(spawn.rewardMoney) + " 💰" + ticketText);
+    if (s.soundOn) beep(spawn.kind === "boss" ? 160 : 240, 0.25);
+  }
+  refreshArena();
+  refreshAffordability();
+  if (structural) requestPanel();
+}
+
+/* ---------- тік ---------- */
+function tick(){
+  var now = Date.now();
+  var events = [];
+  var structural = false;
+
+  var auto = s.autoLvl * bgMult(s) * levelMult(s) * penaltyMult(s, now);
+  if (auto > 0) s.money += auto * 0.1;
+  if (now - lastClickAt > 1500 && combo > 0) combo = Math.max(0, combo - 1);
+
+  if (foe && foe.kind === "virus"){
+    foe.timeLeft -= 0.1;
+    if (foe.timeLeft <= 0){
+      s.clicksSinceVirus = 0;
+      s.virusPenaltyUntil = now + VIRUS_PENALTY_SEC * 1000;
+      combo = 0;
+      events.push("🦠 Вірус заразив систему! Дохід ×0.5 і комбо скинуто на " + VIRUS_PENALTY_SEC + " с.");
+      foe = null;
+      renderedPetSig = null;
+      if (s.soundOn) beep(110, 0.3);
+    }
+  } else if (foe && foe.kind === "boss"){
+    foe.age += 0.1;
+    if (foe.stolen < foe.stealCap && s.money > 0){
+      var steal = Math.min(s.money, foe.stealRate * 0.1, foe.stealCap - foe.stolen);
+      s.money -= steal;
+      foe.stolen += steal;
+      foe.hp = Math.min(foe.maxHp, foe.hp + steal * BOSS_HEAL_FRACTION);
+    }
+    if (s.money <= 0.01 && foe.stolen > 0 && foe.age > 4){
+      s.money = Math.max(0, s.money);
+      s.clicksSinceBoss = Math.floor(BOSS_EVERY_CLICKS / 2);
+      events.push("👾 Гроші закінчилися — бос утік із вкраденими " + fmt(foe.stolen) +
+        " 💰! Наступний прийде за 50 кліків. Прокачайся й повертайся.");
+      foe = null;
+      renderedPetSig = null;
+      if (s.soundOn) beep(110, 0.3);
+    }
+  }
+
+  var actives = activePets(s);
+  actives.forEach(function(pet, index){
+    var due = nextPetAttackAt[pet.uid];
+    if (due === undefined){
+      nextPetAttackAt[pet.uid] = now + petInterval(pet) * 1000;
+      return;
+    }
+    if (now < due) return;
+    nextPetAttackAt[pet.uid] = now + petInterval(pet) * 1000;
+    var gain = petHitBase(pet) * bgMult(s) * levelMult(s) * penaltyMult(s, now);
+    var damage = gain * 0.5;
+    s.money += gain;
+    var target = (foe && foe.kind === "virus") ? foe.pos : { x:50, y:50 };
+    var angle = (index / Math.max(1, actives.length)) * Math.PI * 2 - Math.PI / 2;
+    addParticle(target.x + Math.cos(angle) * 20, target.y + Math.sin(angle) * 26,
+      "+" + fmt(gain) + " " + s.activeCurrency, false);
+    var orbitEl = document.querySelector('[data-pet-uid="' + pet.uid + '"]');
+    if (orbitEl){
+      var innerEl = orbitEl.firstChild;
+      var dx = parseFloat(orbitEl.getAttribute("data-dx"));
+      var dy = parseFloat(orbitEl.getAttribute("data-dy"));
+      innerEl.className = "pet-lunge";
+      innerEl.style.transform = "translate(" + (-dx * 38) + "px," + (-dy * 38) + "px) scale(1.25) rotate(" + (-dx * 18) + "deg)";
+      setTimeout(function(){
+        innerEl.style.transform = "";
+        innerEl.className = "pet-fly";
+      }, 260);
+    }
+    if (s.soundOn) beep(520, 0.04);
+    if (foe){
+      foe.hp -= damage;
+      if (foe.hp <= 0){
+        var res = killFoe(s, foe);
+        s = res.st;
+        events = events.concat(res.events);
+        foe = null;
+        renderedPetSig = null;
+        structural = true;
+        if (s.soundOn){ beep(880, 0.15); setTimeout(function(){ beep(1320, 0.2); }, 120); }
+      }
+    } else {
+      s.skinHp -= damage;
+      if (s.skinHp <= 0){
+        var xpRes = applyXp(s, 8);
+        var bres = breakSkin(xpRes.st);
+        s = bres.st;
+        events = events.concat(bres.events, xpRes.events);
+        showBreak(bres.brokenId);
+        structural = true;
+        if (s.soundOn) beep(180, 0.25);
+      }
+    }
+  });
+
+  toastAll(events);
+  refreshArena();
+  refreshAffordability();
+  if (structural || panelPending) requestPanel();
+}
+
+/* ---------- завантаження файлу для GitHub ---------- */
+function downloadHtml(){
+  var html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "index.html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+  toast("⬇️ Файл index.html завантажено — його можна залити в репозиторій clicker-game на GitHub");
+}
+
+/* ---------- події ---------- */
+$("targetBtn").addEventListener("click", handleClick);
+$("soundBtn").addEventListener("click", function(){
+  s.soundOn = !s.soundOn;
+  updateHud();
+  persist();
+});
+$("panel").addEventListener("click", function(e){
+  var btn = e.target.closest ? e.target.closest("[data-action]") : null;
+  if (!btn || btn.disabled) return;
+  var action = btn.getAttribute("data-action");
+  var kind = btn.getAttribute("data-kind");
+  var id = btn.getAttribute("data-id");
+  var uid = btn.getAttribute("data-uid");
+  if (action === "buy") buy(kind);
+  else if (action === "case") openCategoryCase(kind);
+  else if (action === "tier") openTierCase(kind);
+  else if (action === "upgrade-skin") upgradeSkin(id);
+  else if (action === "buy-slot") buySlot();
+  else if (action === "toggle-pet"){ var p1 = findPet(uid); if (p1) togglePet(p1); }
+  else if (action === "pet-upgrade"){ var p2 = findPet(uid); if (p2) upgradePet(p2, kind); }
+  else if (action === "sell-pet"){ var p3 = findPet(uid); if (p3) showSellModal(p3); }
+  else if (action === "select-currency"){ s.activeCurrency = id; afterAction(); }
+  else if (action === "select-bg"){ s.activeBg = id; afterAction(); }
+  else if (action === "reset-open") showResetModal();
+  else if (action === "download") downloadHtml();
+});
+$("modalRoot").addEventListener("click", function(e){
+  var btn = e.target.closest ? e.target.closest("[data-modal]") : null;
+  if (!btn) return;
+  var what = btn.getAttribute("data-modal");
+  if (what === "close") closeModal();
+  else if (what === "sell-confirm"){
+    var pet = findPet(btn.getAttribute("data-uid"));
+    closeModal();
+    if (pet) sellPet(pet);
+  } else if (what === "reset-confirm"){
+    closeModal();
+    resetGame();
+  }
+});
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "hidden") persist();
+});
+window.addEventListener("beforeunload", persist);
+
+/* ---------- старт ---------- */
+renderPanel();
+refreshArena();
+if (offlineGain > 0) showOfflineModal();
+persist();
+setInterval(tick, 100);
+setInterval(persist, 3000);
+</script>
+</body>
+</html>
