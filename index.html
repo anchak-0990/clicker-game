@@ -340,13 +340,13 @@ var BG_IDS = Object.keys(BACKGROUNDS);
 var KEYS = {
   clip:{ emoji:"📎", name:"Скріпка",
     opens:"📎 Бонусний кейс: гроші, 🧩 крихти й шанс на квиток",
-    source:"25% шанс після перемоги над вірусом 🦠" },
+    source:"25% шанс після перемоги над вірусом 🦠 (звичайний шанс, не росте)" },
   old:{ emoji:"🗝️", name:"Старий ключ",
     opens:"🌌 Містичний кейс: секретні (80%) або легендарні (20%) речі",
-    source:"12% шанс після перемоги над монстром 👾" },
+    source:"шанс із монстра 👾 росте з кожним убитим монстром без дропу й скидається після випадання" },
   gold:{ emoji:"🔑", name:"Золотий ключ",
     opens:"🌠 Золотий містичний кейс: гарантовано секретна річ + бонуси",
-    source:"2,5% шанс після перемоги над монстром 👾 і 15% шанс бонусом із легендарного кейса" }
+    source:"шанс із монстра 👾 росте з кожним убитим монстром без дропу й скидається після випадання; ще 15% шанс бонусом із легендарного кейса" }
 };
 var KEY_IDS = Object.keys(KEYS);
 
@@ -378,12 +378,14 @@ var TIER_CASES = {
     contents:"гроші + 🧩 крихти + 30% шанс на 🎟️ квиток",
     rarityTable:[] }
 };
+/* Грошова нагорода секрету = базова сума + moneyFactor × поточний дохід
+   (rewardBase), тож віхи лишаються відчутними на всіх етапах гри. */
 var SECRETS = [
-  { clicks:100, reward:"+100 💰", money:100, tickets:0 },
-  { clicks:777, reward:"+2 🎟️ і 📎 скріпка", money:0, tickets:2, key:"clip" },
-  { clicks:2500, reward:"+3 000 💰", money:3000, tickets:0 },
-  { clicks:5000, reward:"+5 🎟️ і 🎫 золотий квиток", money:0, tickets:5, golden:1 },
-  { clicks:10000, reward:"+25 000 💰, +5 🎟️ і 🗝️ старий ключ", money:25000, tickets:5, key:"old" }
+  { clicks:100, money:500, moneyFactor:60, tickets:0 },
+  { clicks:777, money:2500, moneyFactor:120, tickets:2, key:"clip" },
+  { clicks:2500, money:15000, moneyFactor:250, tickets:0 },
+  { clicks:5000, money:40000, moneyFactor:400, tickets:5, golden:1 },
+  { clicks:10000, money:150000, moneyFactor:700, tickets:5, key:"old" }
 ];
 
 var DEFAULT_STATE = {
@@ -396,6 +398,7 @@ var DEFAULT_STATE = {
   unlockedBgs:["Default"], activeBg:"Default",
   totalClicks:0, clicksSinceBoss:0, clicksSinceVirus:0,
   bossesKilled:0, virusesKilled:0, virusPenaltyUntil:0,
+  pity:{ golden:0, old:0, gold:0 }, /* монстрів убито без дропу 🎫/🗝️/🔑 */
   secretsFound:[], soundOn:true, idleRate:0
 };
 
@@ -433,10 +436,22 @@ function petHitBase(p){
 function petDps(s,p){ return (petHitBase(p) / petInterval(p)) * bgMult(s) * levelMult(s) * penaltyMult(s); }
 function petPowerCost(p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 25 * Math.pow(1.8, p.powerLvl)); }
 function petSpeedCost(p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 35 * Math.pow(2, p.speedLvl)); }
-function petSellPrice(p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 40 * (1 + 0.5 * p.powerLvl + 0.5 * p.speedLvl)); }
+function petSellPrice(st, p){ return Math.ceil((PETS[p.defId] ? PETS[p.defId].income : 1) * 240 * (1 + 0.6 * p.powerLvl + 0.6 * p.speedLvl) * levelMult(st || { level:1 })); }
 function idleIncome(s){
   return (s.autoLvl + activePets(s).reduce(function(sum,p){ return sum + petHitBase(p) / petInterval(p); }, 0)) *
     bgMult(s) * levelMult(s);
+}
+function rewardBase(st){
+  return Math.max(1, clickPower(st) * levelMult(st) * bgMult(st) * currencyMult(st), idleIncome(st) * 0.35);
+}
+function secretMoney(secret, st){ return Math.ceil(secret.money + secret.moneyFactor * rewardBase(st)); }
+function secretRewardText(secret, st){
+  var parts = ["+~" + fmt(secretMoney(secret, st)) + " 💰"];
+  if (secret.tickets) parts.push("+" + secret.tickets + " 🎟️");
+  if (secret.golden) parts.push("+" + secret.golden + " 🎫 золотий квиток");
+  if (secret.key === "clip") parts.push("📎 скріпка");
+  if (secret.key === "old") parts.push("🗝️ старий ключ");
+  return parts.join(", ");
 }
 function clickCost(s){ return Math.ceil(15 * Math.pow(1.55, s.clickLvl)); }
 function critCost(s){ return Math.ceil(120 * Math.pow(1.75, s.critLvl)); }
@@ -498,7 +513,7 @@ function breakSkin(st){
   var brokenId = st.currentSkin;
   var def = SKINS[brokenId];
   var frags = SKIN_BREAK_FRAGMENTS[def.rarity];
-  var bonus = Math.ceil(rawClickIncome(st) * 8 + 10 * def.mult);
+  var bonus = Math.ceil(rawClickIncome(st) * 40 + 50 * def.mult);
   var rewarded = clone(st);
   rewarded.money += bonus;
   rewarded.fragments[brokenId] = (rewarded.fragments[brokenId] || 0) + frags;
@@ -522,7 +537,7 @@ function applyXp(st, gain){
   while (next.xp >= xpNeed(next.level)){
     next.xp -= xpNeed(next.level);
     next.level += 1;
-    var reward = 25 * next.level;
+    var reward = Math.ceil(125 * next.level * levelMult(next) + rewardBase(next) * 15);
     next.money += reward;
     next.fragments[next.currentSkin] = (next.fragments[next.currentSkin] || 0) + 2;
     var extra = "";
@@ -539,12 +554,12 @@ function checkSecrets(st){
   var cur = clone(st);
   SECRETS.forEach(function(secret){
     if (cur.totalClicks >= secret.clicks && cur.secretsFound.indexOf(secret.clicks) === -1){
-      cur.money += secret.money;
+      cur.money += secretMoney(secret, cur);
       cur.tickets += secret.tickets;
       cur.goldenTickets += secret.golden || 0;
       if (secret.key) cur.keys[secret.key] += 1;
       cur.secretsFound.push(secret.clicks);
-      events.push("🔐 Секрет відкрито: " + fmt(secret.clicks) + " кліків! Нагорода: " + secret.reward);
+      events.push("🔐 Секрет відкрито: " + fmt(secret.clicks) + " кліків! Нагорода: " + secretRewardText(secret, cur));
     }
   });
   return { st: cur, events: events };
@@ -642,6 +657,13 @@ function parseSaved(raw){
       old: Math.max(0, Math.floor(num(savedKeys.old, 0))),
       gold: Math.max(0, Math.floor(num(savedKeys.gold, 0)))
     };
+    var savedPity = record(saved.pity);
+    s.pity = {
+      golden: saved.pity ? Math.max(0, Math.floor(num(savedPity.golden, 0)))
+        : Math.floor(num(saved.bossesKilled, 0)) % 5,
+      old: Math.max(0, Math.floor(num(savedPity.old, 0))),
+      gold: Math.max(0, Math.floor(num(savedPity.gold, 0)))
+    };
     s.unlockedSkins = (Array.isArray(saved.unlockedSkins) ? saved.unlockedSkins : ["🔒"]).filter(function(id){ return SKINS[id]; });
     if (s.unlockedSkins.indexOf("🔒") === -1) s.unlockedSkins.unshift("🔒");
     if (!SKINS[s.currentSkin] || s.unlockedSkins.indexOf(s.currentSkin) === -1) s.currentSkin = "🔒";
@@ -730,7 +752,36 @@ function beep(freq, dur){
 var MONSTER_EAT_PCT_PER_SEC = 2;      /* % від поточного балансу за секунду, фіксовано */
 var MONSTER_HEAL_FRACTION = 0.3;      /* лікується 30% з'їденого */
 var MONSTER_EAT_CAP_PCT = 30;         /* тікає, з'ївши 30% від суми на старті бою */
-var MONSTER_HEAL_CAP_FRACTION = 0.5;  /* сумарно лікується не більше ніж на 50% max HP */
+var MONSTER_HEAL_CAP_FRACTION = 0.3;  /* сумарно лікується не більше ніж на 30% max HP, щоб багатий гравець не зробив монстра безсмертним */
+/* «Шанс, що росте» (pity) для дропів із монстрів: жодних гарантій
+   з кожного 5-го. Шанс стартує з base і росте на step за кожного
+   вбитого монстра без дропу, доки річ не випаде; після випадання
+   скидається до base і знову росте. Скріпка 📎 з віруса — звичайні 25%. */
+var PITY_CHANCES = {
+  golden:{ base:8, step:6 },   /* 🎫 золотий квиток */
+  old:{ base:6, step:3 },      /* 🗝️ старий ключ */
+  gold:{ base:1, step:0.75 }   /* 🔑 золотий ключ */
+};
+function pityMisses(st, key){ return (st.pity && typeof st.pity[key] === "number") ? st.pity[key] : 0; }
+function pityChance(st, key){
+  var c = PITY_CHANCES[key];
+  return Math.min(100, c.base + c.step * pityMisses(st, key));
+}
+function fmtChance(v){
+  return (Math.round(v * 10) / 10).toFixed(1).replace(".", ",").replace(",0", "") + "%";
+}
+function rollPity(st, key){
+  if (!st.pity) st.pity = { golden:0, old:0, gold:0 };
+  var chance = pityChance(st, key);
+  if (Math.random() * 100 < chance){ st.pity[key] = 0; return chance; }
+  st.pity[key] = pityMisses(st, key) + 1;
+  return 0;
+}
+function pityLine(st){
+  return "🎫 " + fmtChance(pityChance(st, "golden")) +
+    " · 🗝️ " + fmtChance(pityChance(st, "old")) +
+    " · 🔑 " + fmtChance(pityChance(st, "gold"));
+}
 function randomVirusPos(prev, minDist){
   var need = minDist || 34;
   for (var i = 0; i < 16; i++){
@@ -748,10 +799,18 @@ function virusTimeFor(hits){
 function spawnFoe(st, kind){
   var dmg = Math.max(1, rawClickIncome(st));
   if (kind === "boss"){
-    var maxHp = Math.ceil(Math.max(30, dmg * 18) * (1 + st.bossesKilled * 0.15));
+    /* HP рахується від очікуваного DPS гравця (кліки з комбо й критом
+       + шкода петів), тож бій триває відчутно довше й масштабується
+       з прогресом, але перший монстр вбивається, а не за пару кліків. */
+    var critFactor = 1 + critChance(st) / 100 * (critMult(st) - 1);
+    var petDmgDps = activePets(st).reduce(function(sum, p){ return sum + petHitBase(p) / petInterval(p); }, 0) *
+      bgMult(st) * levelMult(st) * penaltyMult(st) * 0.5;
+    var expectedDps = dmg * 4 * 1.35 * critFactor + petDmgDps;
+    var fightSec = Math.min(15, 7 + st.bossesKilled * 0.35);
+    var maxHp = Math.ceil(Math.max(45, expectedDps * fightSec));
     return { kind:kind, hp:maxHp, maxHp:maxHp, timeLeft:0,
-      rewardMoney: Math.ceil(dmg * 30 + 50 * (st.bossesKilled + 1)),
-      rewardTickets: (st.bossesKilled + 1) % 5 === 0 ? 2 : 1,
+      rewardMoney: Math.ceil(dmg * 150 + 250 * (st.bossesKilled + 1) * levelMult(st)),
+      rewardTickets: Math.random() < 0.3 ? 2 : 1,
       eaten:0, startMoney:Math.max(0, st.money),
       eatCap:Math.max(0, st.money) * MONSTER_EAT_CAP_PCT / 100,
       healedTotal:0, healCap:maxHp * MONSTER_HEAL_CAP_FRACTION,
@@ -762,8 +821,8 @@ function spawnFoe(st, kind){
   var ang = Math.random() * Math.PI * 2;
   return { kind:kind, hp:0, maxHp:0,
     hitsNeeded:hits, hitsDone:0, timeLeft:virusTimeFor(hits), timeTotal:virusTimeFor(hits),
-    rewardMoney: Math.ceil(dmg * 20 + 30 * (st.virusesKilled + 1)),
-    rewardTickets: (st.virusesKilled + 1) % 3 === 0 ? 1 : 0,
+    rewardMoney: Math.ceil(dmg * 100 + 150 * (st.virusesKilled + 1) * levelMult(st)),
+    rewardTickets: 1, /* звичайний квиток 🎟️ з віруса тепер гарантовано */
     eaten:0, startMoney:0, eatCap:0, healedTotal:0, healCap:0,
     age:0, pos:randomVirusPos(), teleports:0,
     vx:Math.cos(ang) * drift, vy:Math.sin(ang) * drift * 0.8 };
@@ -773,10 +832,15 @@ function killFoe(st, foe){
   if (foe.kind === "boss") next.bossesKilled += 1; else next.virusesKilled += 1;
   var golden = 0, drops = [];
   if (foe.kind === "boss"){
-    if (next.bossesKilled % 5 === 0){ golden += 1; drops.push("🎫 золотий квиток (кожен 5-й монстр!)"); }
-    else if (Math.random() < 0.08){ golden += 1; drops.push("🎫 золотий квиток (рідкісний дроп!)"); }
-    if (Math.random() < 0.12){ next.keys.old += 1; drops.push("🗝️ СТАРИЙ КЛЮЧ! Відкриває містичний кейс"); }
-    if (Math.random() < 0.025){ next.keys.gold += 1; drops.push("🔑 ЗОЛОТИЙ КЛЮЧ! Відкриває золотий містичний кейс"); }
+    var goldenChance = rollPity(next, "golden");
+    if (goldenChance){ golden += 1; drops.push("🎫 золотий квиток (шанс був " + fmtChance(goldenChance) +
+      ", тепер скинувся до " + fmtChance(PITY_CHANCES.golden.base) + " і знову росте з кожним монстром)"); }
+    var oldChance = rollPity(next, "old");
+    if (oldChance){ next.keys.old += 1; drops.push("🗝️ СТАРИЙ КЛЮЧ! Відкриває містичний кейс (шанс був " +
+      fmtChance(oldChance) + ", тепер скинувся до " + fmtChance(PITY_CHANCES.old.base) + ")"); }
+    var goldChance = rollPity(next, "gold");
+    if (goldChance){ next.keys.gold += 1; drops.push("🔑 ЗОЛОТИЙ КЛЮЧ! Відкриває золотий містичний кейс (шанс був " +
+      fmtChance(goldChance) + ", тепер скинувся до " + fmtChance(PITY_CHANCES.gold.base) + ")"); }
   } else {
     if (Math.random() < 0.25){ next.keys.clip += 1; drops.push("📎 скріпка! Відкриває бонусний кейс"); }
     if (Math.random() < 0.03){ golden += 1; drops.push("🎫 золотий квиток (рідкісний дроп!)"); }
@@ -1034,7 +1098,9 @@ function updateStatus(){
         Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого; відсоток не росте з часом</span>";
       $("bossNote").innerHTML = "перемога поверне з'їдене · монстр утече, щойно з'їсть " + MONSTER_EAT_CAP_PCT +
         "% від суми на старті бою (" + fmt(foe.eatCap) + " 💰) — більше він узяти не може · твої гроші: " +
-        '<span class="yellow">' + fmt(s.money) + " 💰</span>";
+        '<span class="yellow">' + fmt(s.money) + " 💰</span>" +
+        "<br>шанси дропу з цього монстра: " + pityLine(s) +
+        " — ростуть з кожним убитим монстром без дропу, після випадання скидаються";
       $("fleeBtn").textContent = "🏃 Втекти (монстр забере з'їдені " + fmt(foe.eaten) + " 💰)";
     } else {
       bar.style.width = Math.max(0, Math.min(100, (foe.hitsDone / foe.hitsNeeded) * 100)) + "%";
@@ -1249,11 +1315,11 @@ function panelHtml(){
   h += "</div>";
 
   h += '<div class="info-box"><p class="bold cyan">🎟️ Звідки беруться квитки:</p><ul>' +
-    "<li><span style=\"color:var(--text)\">👾 Монстр</span> кожні " + BOSS_EVERY_CLICKS + " кліків → +1 🎟️ (кожен 5-й → +2 🎟️ і 🎫)</li>" +
-    "<li><span style=\"color:var(--text)\">🦠 Вірус</span> кожні " + VIRUS_EVERY_CLICKS + " кліків → гроші, кожен 3-й → +1 🎟️ (долається тільки твоїми влучаннями: " + virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) + " с)</li>" +
+    "<li><span style=\"color:var(--text)\">👾 Монстр</span> кожні " + BOSS_EVERY_CLICKS + " кліків → гроші й +1 🎟️ (30% шанс ще +1 🎟️); 🎫/🗝️/🔑 — шанс, що росте: зараз " + pityLine(s) + "</li>" +
+    "<li><span style=\"color:var(--text)\">🦠 Вірус</span> кожні " + VIRUS_EVERY_CLICKS + " кліків → гроші й гарантовано +1 🎟️ (долається тільки твоїми влучаннями: " + virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) + " с)</li>" +
     "<li><span style=\"color:var(--text)\">⭐ Кожен 5-й рівень</span> → +1 🎟️, кожен 10-й → ще й 🎫</li>" +
     "<li><span style=\"color:var(--text)\">🔐 Секрети</span> за кліки: 777 → +2 🎟️, 5 000 → +5 🎟️, 10 000 → +5 🎟️</li>" +
-    "<li><span class=\"yellow\">🎫 Золотий квиток</span> не купується: кожен 5-й монстр гарантовано, 8% шанс з інших монстрів, 3% з віруса, секрети й кожен 10-й рівень</li>" +
+    "<li><span class=\"yellow\">🎫 Золотий квиток</span> не купується й не гарантується з кожного 5-го монстра: шанс із монстра починається з " + fmtChance(PITY_CHANCES.golden.base) + " і росте на +" + fmtChance(PITY_CHANCES.golden.step) + " за кожного вбитого монстра без дропу, доки не випаде (зараз " + fmtChance(pityChance(s, "golden")) + "), а після випадання скидається й росте заново. Також 3% з віруса, секрети й кожен 10-й рівень</li>" +
     "</ul></div>";
 
   h += '<details id="caseContents"><summary>Вміст кейсів: усі предмети</summary>';
@@ -1276,7 +1342,8 @@ function panelHtml(){
   h += '<p style="margin-top:8px">Секретні речі випадають тільки з 👑 легендарного, 🌌 містичного й 🌠 золотого містичного кейсів.</p></details>';
 
   h += "<h2>🔐 КЛЮЧІ</h2>";
-  h += '<p class="small" style="margin-bottom:8px">Ключі — не валюта: їх не можна купити, тільки знайти в грі. Кожен відкриває свій особливий кейс.</p>';
+  h += '<p class="small" style="margin-bottom:8px">Ключі — не валюта: їх не можна купити, тільки знайти в грі. Кожен відкриває свій особливий кейс. ' +
+    "Шанс 🗝️/🔑 (і 🎫 золотого квитка: зараз " + fmtChance(pityChance(s, "golden")) + ") із монстра росте з кожним убитим монстром без дропу й скидається після випадання — жодних гарантій з кожного 5-го. 📎 скріпка з віруса — звичайні 25%.</p>";
   h += '<div class="col">' + KEY_IDS.map(function(keyId){
     var def = KEYS[keyId];
     var count = s.keys[keyId];
@@ -1286,7 +1353,12 @@ function panelHtml(){
       '<span style="flex:1;font-size:14px"><span class="bold">' + def.name + "</span> " +
       '<span class="' + (count > 0 ? "bold yellow" : "dim") + '">×' + count + "</span>" +
       '<span class="small" style="display:block">відкриває: ' + def.opens + "</span>" +
-      '<span class="small" style="display:block">звідки: ' + def.source + "</span></span></div>" +
+      '<span class="small" style="display:block">звідки: ' + def.source + "</span>" +
+      (keyId === "clip" ? ""
+        : '<span class="small" style="display:block">шанс із наступного монстра: <span class="bold yellow">' +
+          fmtChance(pityChance(s, keyId)) + "</span> (+" + fmtChance(PITY_CHANCES[keyId].step) +
+          " за монстра без дропу, після дропу — знову " + fmtChance(PITY_CHANCES[keyId].base) + ")</span>") +
+      "</span></div>" +
       caseBtn(TIER_CASES[caseKind].label, TIER_CASES[caseKind].priceText, TIER_CASES[caseKind].contents,
         "tier", caseKind, 'data-cost-key="' + keyId + '"', " · ключа поки немає", count > 0) +
       "</div>";
@@ -1347,8 +1419,8 @@ function panelHtml(){
         (pet.active ? "активний" : "увімкнути") + "</button></div>" +
         '<div class="pet-actions">' + petUpgradeBtn(pet, "power") + petUpgradeBtn(pet, "speed") +
         '<button type="button" class="mini-btn sell" data-action="sell-pet" data-uid="' + pet.uid +
-        '" aria-label="Продати пета ' + def.name + copy + " за " + fmt(petSellPrice(pet)) + ' грошей">💰 продати за ' +
-        fmt(petSellPrice(pet)) + "</button></div></div>";
+        '" aria-label="Продати пета ' + def.name + copy + " за " + fmt(petSellPrice(s, pet)) + ' грошей">💰 продати за ' +
+        fmt(petSellPrice(s, pet)) + "</button></div></div>";
     }).join("") + "</div>";
   }
 
@@ -1396,13 +1468,14 @@ function panelHtml(){
   h += '<p>Кліків усього: <span class="bold" id="secretClicks">' + fmt(s.totalClicks) + "</span></p>";
   if (nextSecret){
     h += '<p class="dim" style="margin-top:4px">Наступний секрет: <span class="bold" style="color:var(--text)">' +
-      fmt(nextSecret.clicks) + " кліків</span> (ще " + fmt(nextSecret.clicks - s.totalClicks) + ") → нагорода " + nextSecret.reward + "</p>";
+      fmt(nextSecret.clicks) + " кліків</span> (ще " + fmt(nextSecret.clicks - s.totalClicks) + ") → нагорода " + secretRewardText(nextSecret, s) + "</p>";
   } else {
     h += '<p class="accent" style="margin-top:4px">Усі секрети відкрито! 🏆</p>';
   }
+  h += '<p class="small" style="margin-top:4px">Грошова частина секрету масштабується з твоїм доходом у момент відкриття, тому суми вище — оцінка за поточним доходом.</p>';
   h += "<ul>" + SECRETS.map(function(sec){
     var done = s.secretsFound.indexOf(sec.clicks) !== -1;
-    return '<li class="' + (done ? "done" : "") + '">' + (done ? "✅" : "🔒") + " " + fmt(sec.clicks) + " кліків → " + sec.reward + "</li>";
+    return '<li class="' + (done ? "done" : "") + '">' + (done ? "✅" : "🔒") + " " + fmt(sec.clicks) + " кліків → " + secretRewardText(sec, s) + "</li>";
   }).join("") + "</ul></div>";
 
   h += '<details class="howto" id="howTo" style="margin-top:24px"><summary>❓ Як грати</summary><ul>' +
@@ -1411,13 +1484,13 @@ function panelHtml(){
     "<li>👾 Монстр кожні " + BOSS_EVERY_CLICKS + " кліків: він їсть твої гроші ПРОЦЕНТАМИ — " +
       MONSTER_EAT_PCT_PER_SEC + "% від поточного балансу за секунду, і цей відсоток НЕ росте з часом бою, тож 100% він з'їсти не може. Лікується " +
       Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого. Перемога поверне з'їдене + нагороду; монстр утече сам, щойно з'їсть " +
-      MONSTER_EAT_CAP_PCT + "% від суми на старті бою, або втечи ти кнопкою — тоді він забере з'їдене.</li>" +
+      MONSTER_EAT_CAP_PCT + "% від суми на старті бою, або втечи ти кнопкою — тоді він забере з'їдене. Монстри тепер міцніші: HP масштабується під твою силу кліку, комбо, крит і петів, тож бій триває довше й напруженіше, але лишається переможним.</li>" +
     "<li>🦠 Вірус кожні " + VIRUS_EVERY_CLICKS + " кліків. У нього немає HP: треба САМОМУ влучити по ньому " +
       virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) +
-      " с (далі влучань треба більше, але й часу дається більше). Пети по вірусу не б'ють — тільки ти. Вірус телепортується після кожного влучання, меншає й ухиляється. Не встиг — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
+      " с (далі влучань треба більше, але й часу дається більше). Пети по вірусу не б'ють — тільки ти. Вірус телепортується після кожного влучання, меншає й ухиляється. Перемога дає гроші й гарантовано +1 🎟️. Не встиг — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
     "<li>🎟️ Квитки — на категорійні кейси (предмет 1, фон 2, валюта 2, пет 3) і кейси рівнів: 🎁 рідкісний 3, 💎 епічний 7.</li>" +
-    "<li>🎫 Золотий квиток не купується: кожен 5-й монстр, рідкісні дропи, секрети. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
-    "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса, 🗝️ старий і 🔑 золотий ключ із монстрів. Кожен відкриває свій кейс у розділі «Ключі».</li>" +
+    "<li>🎫 Золотий квиток не купується й не випадає гарантовано з кожного 5-го монстра: шанс починається з " + fmtChance(PITY_CHANCES.golden.base) + " і росте на +" + fmtChance(PITY_CHANCES.golden.step) + " за кожного вбитого монстра без дропу, доки не випаде; після випадання скидається й росте заново. Поточний шанс видно в бою з монстром і в розділі квитків. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
+    "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса (25%), а 🗝️ старий і 🔑 золотий ключ із монстрів — за тим самим «шансом, що росте»: 🗝️ від " + fmtChance(PITY_CHANCES.old.base) + " (+" + fmtChance(PITY_CHANCES.old.step) + " за монстра), 🔑 від " + fmtChance(PITY_CHANCES.gold.base) + " (+" + fmtChance(PITY_CHANCES.gold.step) + " за монстра), після випадання шанс скидається. Поточні шанси — у розділі «Ключі». Кожен ключ відкриває свій кейс.</li>" +
     "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10. Пети б'ють предмет і монстра, але не вірус.</li>" +
     "<li>🖼️ Фони — живі сцени (місто, вулкан, сяйво…) із бонусом до доходу. 🍬 Валюти-предмети множать клік і світяться біля «+N».</li>" +
     "<li>Рівні дають +5% доходу кожен і 🧩 крихти; автоклік і пети заробляють самі, навіть офлайн (50%, до 8 годин).</li>" +
@@ -1536,7 +1609,7 @@ function openTierCase(kind){
   if (kind === "bonus"){ if (s.keys.clip < 1) return; s.keys.clip -= 1; }
   var msgs = [];
   if (kind === "bonus"){
-    var moneyGain = Math.ceil(rawClickIncome(s) * 25 + 100);
+    var moneyGain = Math.ceil(rawClickIncome(s) * 125 + 500);
     s.money += moneyGain;
     s.fragments[s.currentSkin] = (s.fragments[s.currentSkin] || 0) + 5;
     msgs.push("📎 Бонусний кейс: +" + fmt(moneyGain) + " 💰 і +5 🧩 крихт активному предмету");
@@ -1620,7 +1693,7 @@ function upgradePet(pet, kind){
   afterAction();
 }
 function sellPet(pet){
-  var price = petSellPrice(pet);
+  var price = petSellPrice(s, pet);
   delete nextPetAttackAt[pet.uid];
   s.money += price;
   s.pets = s.pets.filter(function(p){ return p.uid !== pet.uid; });
@@ -1677,7 +1750,7 @@ function showSellModal(pet){
     "<h2>Справді продати " + def.name + copy + "?</h2>" +
     "<p>" + raritySpan(def.rarity) + " пет (сила " + pet.powerLvl + ", швидкість " + pet.speedLvl +
     ") піде назавжди разом із прокачкою. Інші екземпляри лишаться. Ти отримаєш " +
-    '<span class="bold yellow">+' + fmt(petSellPrice(pet)) + " 💰</span>.</p>" +
+    '<span class="bold yellow">+' + fmt(petSellPrice(s, pet)) + " 💰</span>.</p>" +
     '<div class="actions"><button type="button" class="btn-ghost" data-modal="close">Ні, лишити</button>' +
     '<button type="button" class="btn-yellow" data-modal="sell-confirm" data-uid="' + pet.uid + '">Так, продати</button></div></div>');
 }
@@ -1797,7 +1870,7 @@ function handleClick(e){
     toast(spawn.kind === "boss"
       ? "👾 МОНСТР! Він їсть " + MONSTER_EAT_PCT_PER_SEC + "% твого балансу за секунду (відсоток не росте) і лікується " +
         Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого. Вбий його — поверне з'їдене + " +
-        fmt(spawn.rewardMoney) + " 💰" + ticketText + ". Утече сам, з'ївши " + MONSTER_EAT_CAP_PCT + "% від суми на старті."
+        fmt(spawn.rewardMoney) + " 💰" + ticketText + ". Утече сам, з'ївши " + MONSTER_EAT_CAP_PCT + "% від суми на старті. Шанси дропу: " + pityLine(s) + " (ростуть без дропу, скидаються після випадання)."
       : "🦠 ВІРУС! У нього немає HP і пети не допоможуть: влуч сам " + spawn.hitsNeeded + " разів за " +
         spawn.timeTotal.toFixed(0) + " с — він телепортується й ухиляється після кожного влучання! Нагорода: +" +
         fmt(spawn.rewardMoney) + " 💰" + ticketText);
