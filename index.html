@@ -15,7 +15,8 @@
   --cyan:#00eaff; --red:#ff3131; --rare:#4da3ff; --epic:#b85cff; --legend:#ff9d21;
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
+html,body{margin:0;padding:0;overflow-anchor:none}
+.panel{overflow-anchor:none}
 body{background:var(--bg);color:var(--text);font-family:"Courier New",ui-monospace,SFMono-Regular,monospace;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;min-height:36px;cursor:pointer;background:none;border:none;color:inherit}
 button:disabled{cursor:not-allowed}
@@ -1505,19 +1506,89 @@ function panelHtml(){
   return h;
 }
 
+
+/* --- стабільність скролу панелі ---
+   Панель перерендерюється цілком (innerHTML), а ціни й тексти
+   «не вистачає…» міняють висоту карток. Без цього браузерне
+   scroll anchoring смикало екран угору просто під курсором,
+   і можна було випадково натиснути не ту кнопку (продати пета).
+   Тому: запам'ятовуємо елемент під курсором і його позицію,
+   після рендера повертаємо скрол так, щоб він лишився на місці;
+   а поки кнопка миші натиснута в панелі — рендер відкладаємо,
+   щоб ціль кліку не зникла між натисканням і відпусканням. */
+var panelPointer = { x:0, y:0, inside:false, down:false };
+function anchorKeyOf(el){
+  if (!el || !el.closest) return null;
+  var btn = el.closest("[data-action]");
+  if (btn) return ["a", btn.getAttribute("data-action"), btn.getAttribute("data-kind") || "",
+    btn.getAttribute("data-uid") || "", btn.getAttribute("data-id") || ""].join("|");
+  var card = el.closest(".pet-card,.card,.key-card");
+  if (card){
+    var inner = card.querySelector("[data-uid],[data-action]");
+    if (inner) return anchorKeyOf(inner);
+  }
+  return null;
+}
+function findAnchor(key){
+  if (!key) return null;
+  var parts = key.split("|");
+  var sel = '[data-action="' + parts[1] + '"]';
+  var nodes = $("panel").querySelectorAll(sel);
+  for (var i = 0; i < nodes.length; i++){
+    if ((nodes[i].getAttribute("data-kind") || "") === parts[2] &&
+        (nodes[i].getAttribute("data-uid") || "") === parts[3] &&
+        (nodes[i].getAttribute("data-id") || "") === parts[4]) return nodes[i];
+  }
+  return null;
+}
 function renderPanel(){
+  /* не перестворюємо DOM під натиснутою кнопкою миші/пальця:
+     клік має дійти саме до тієї кнопки, яку натиснули */
+  if (panelPointer.down){ panelPending = true; return; }
   var panel = $("panel");
   var openIds = [];
   panel.querySelectorAll("details[open]").forEach(function(d){ if (d.id) openIds.push(d.id); });
   var scroll = panel.scrollTop;
+  var winScroll = window.scrollY || window.pageYOffset || 0;
+  /* якір: кнопка/картка під курсором і її екранна позиція */
+  var anchorKey = null, anchorTop = 0;
+  if (panelPointer.inside){
+    var under = document.elementFromPoint(panelPointer.x, panelPointer.y);
+    anchorKey = anchorKeyOf(under);
+    var anchorEl = findAnchor(anchorKey);
+    if (anchorEl) anchorTop = anchorEl.getBoundingClientRect().top;
+    else anchorKey = null;
+  }
+  var focusedKey = anchorKeyOf(document.activeElement);
   panel.innerHTML = panelHtml();
   openIds.forEach(function(id){ var d = $(id); if (d) d.setAttribute("open", ""); });
-  panel.scrollTop = scroll;
   panelDirtyAt = Date.now();
   panelPending = false;
   updateSaveNote();
   refreshAffordability();
   updateHud();
+  /* скрол відновлюємо ПІСЛЯ всіх оновлень тексту (missing/ціни),
+     бо вони міняють висоту карток */
+  panel.scrollTop = scroll;
+  if ((window.scrollY || 0) !== winScroll) window.scrollTo(window.scrollX || 0, winScroll);
+  /* і зсуваємо рівно настільки, щоб елемент під курсором не стрибнув */
+  if (anchorKey){
+    var newAnchor = findAnchor(anchorKey);
+    if (newAnchor){
+      var delta = newAnchor.getBoundingClientRect().top - anchorTop;
+      if (delta){
+        if (panel.scrollHeight > panel.clientHeight + 1) panel.scrollTop += delta;
+        else window.scrollBy(0, delta);
+      }
+    }
+  }
+  /* фокус повертаємо тій самій кнопці, без прокрутки до неї */
+  if (focusedKey && document.activeElement === document.body){
+    var refocus = findAnchor(focusedKey);
+    if (refocus && !refocus.disabled && refocus.focus){
+      try { refocus.focus({ preventScroll:true }); } catch (e) { /* старий браузер */ }
+    }
+  }
 }
 function requestPanel(){
   if (Date.now() - panelDirtyAt > 900) renderPanel();
@@ -1558,11 +1629,12 @@ function refreshAffordability(){
       btn.classList.toggle("afford", afford);
       var missEl = btn.querySelector(".missing");
       if (missEl){
-        if (afford || btn.hasAttribute("data-maxed")) missEl.textContent = "";
-        else {
+        var missText = "";
+        if (!afford && !btn.hasAttribute("data-maxed")){
           var tpl = btn.getAttribute("data-missing") || " · не вистачає {n} 💰";
-          missEl.textContent = tpl.replace("{n}", fmt(missing));
+          missText = tpl.replace("{n}", fmt(missing));
         }
+        if (missEl.textContent !== missText) missEl.textContent = missText;
       }
     });
 }
@@ -2036,6 +2108,22 @@ $("soundBtn").addEventListener("click", function(){
   updateHud();
   persist();
 });
+$("panel").addEventListener("pointermove", function(e){
+  panelPointer.x = e.clientX; panelPointer.y = e.clientY; panelPointer.inside = true;
+}, { passive:true });
+$("panel").addEventListener("pointerdown", function(e){
+  panelPointer.x = e.clientX; panelPointer.y = e.clientY;
+  panelPointer.inside = true; panelPointer.down = true;
+}, { passive:true });
+function panelPointerUp(){
+  if (!panelPointer.down) return;
+  panelPointer.down = false;
+  /* даємо click встигнути обробитися, потім дорендерюємо відкладене */
+  if (panelPending) setTimeout(function(){ if (panelPending) renderPanel(); }, 60);
+}
+window.addEventListener("pointerup", panelPointerUp, { passive:true });
+window.addEventListener("pointercancel", panelPointerUp, { passive:true });
+$("panel").addEventListener("pointerleave", function(){ panelPointer.inside = false; }, { passive:true });
 $("panel").addEventListener("click", function(e){
   var btn = e.target.closest ? e.target.closest("[data-action]") : null;
   if (!btn || btn.disabled) return;
