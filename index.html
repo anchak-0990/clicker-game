@@ -523,13 +523,11 @@ function breakSkin(st){
   var nextId = rollNextSkin(rewarded);
   var next = withFreshSkin(rewarded, nextId);
   var nextDef = SKINS[nextId];
-  var events = [
-    "💥 " + brokenId + " " + def.name + " розколовся! +" + fmt(bonus) + " " + st.activeCurrency + " і +" + frags + " 🧩. " +
-    (nextId === brokenId
-      ? "З’явився новий " + nextId + " " + nextDef.name + "."
-      : "Тепер на арені " + nextId + " " + nextDef.name + " (×" + nextDef.mult + ")!")
-  ];
-  return { st: next, brokenId: brokenId, events: events };
+  /* Без тоста про розколу: з сильними петами предмети ламаються
+     дуже часто й повідомлення накопичувалися. Розбиття видно
+     анімацією осколків, а нагорода спливає цифрою на арені. */
+  var events = [];
+  return { st: next, brokenId: brokenId, bonus: bonus, frags: frags, events: events };
 }
 
 function applyXp(st, gain){
@@ -754,11 +752,20 @@ function beep(freq, dur){
 var MONSTER_EAT_PCT_PER_SEC = 2;      /* % від поточного балансу за секунду, фіксовано */
 var MONSTER_HEAL_FRACTION = 0.3;      /* лікується 30% з'їденого */
 var MONSTER_EAT_CAP_BASE_PCT = 30;    /* перший монстр тікає, з'ївши 30% від суми на старті бою */
-var MONSTER_EAT_CAP_STEP_PCT = 0.35;  /* межа ситості росте на стільки за кожного переможеного монстра */
-var MONSTER_EAT_CAP_MAX_PCT = 100;    /* кап: 100% досягається приблизно на 201-му монстрі */
+/* Межа ситості росте нелінійно й довго: +0,30% за кожного з перших
+   50 переможених монстрів (щоб повільніший гравець встигав на ~33-му),
+   далі лише +0,16% — 100% досягається тільки приблизно на 395-му. */
+var MONSTER_EAT_CAP_STEP_EARLY_PCT = 0.30;
+var MONSTER_EAT_CAP_STEP_LATE_PCT = 0.16;
+var MONSTER_EAT_CAP_EARLY_COUNT = 50;
+var MONSTER_EAT_CAP_MAX_PCT = 100;
 function monsterEatCapPct(st){
+  var killed = Math.max(0, st.bossesKilled || 0);
+  var early = Math.min(killed, MONSTER_EAT_CAP_EARLY_COUNT);
+  var late = Math.max(0, killed - MONSTER_EAT_CAP_EARLY_COUNT);
   return Math.min(MONSTER_EAT_CAP_MAX_PCT,
-    MONSTER_EAT_CAP_BASE_PCT + Math.max(0, st.bossesKilled || 0) * MONSTER_EAT_CAP_STEP_PCT);
+    MONSTER_EAT_CAP_BASE_PCT + early * MONSTER_EAT_CAP_STEP_EARLY_PCT +
+    late * MONSTER_EAT_CAP_STEP_LATE_PCT);
 }
 function fmtPct(v){ return (Math.round(v * 10) / 10).toFixed(1).replace(".", ",").replace(",0", "") + "%"; }
 var MONSTER_HEAL_CAP_FRACTION = 0.3;  /* сумарно лікується не більше ніж на 30% max HP, щоб багатий гравець не зробив монстра безсмертним */
@@ -1052,18 +1059,17 @@ function renderStatus(){
         '<div class="small" style="margin-top:6px" id="nextFoeLine"></div>';
     } else if (mode === "boss"){
       html =
-        '<div class="bold red">👾 МОНСТР — їсть твої гроші процентами!</div>' +
+        '<div class="bold red">👾 МОНСТР</div>' +
         '<div class="bar boss" role="progressbar" aria-label="Здоров’я монстра" id="foeBarWrap"><div id="foeBar" style="width:100%"></div></div>' +
         '<div style="margin-top:4px;font-size:14px" id="foeHpLine"></div>' +
         '<div class="steal-pulse" style="margin-top:4px;font-size:14px;font-weight:bold;color:var(--red)" id="stolenLine"></div>' +
-        '<div class="small" id="bossNote"></div>' +
         '<button type="button" class="flee-btn" id="fleeBtn" aria-label="Втекти від монстра, віддавши з’їдене"></button>';
     } else {
       html =
         '<div class="bold" style="color:var(--epic)" id="virusTitle"></div>' +
         '<div class="bar virus" role="progressbar" aria-label="Влучання по вірусу" id="foeBarWrap"><div id="foeBar" style="width:0%"></div></div>' +
         '<div style="margin-top:4px;font-size:14px" id="foeHpLine"></div>' +
-        '<div class="small">у віруса немає HP — треба влучити самому потрібну кількість разів за час; пети по вірусу не б’ють · він телепортується й ухиляється після кожного влучання · не встигнеш — дохід ×0.5 і комбо в нуль на ' + VIRUS_PENALTY_SEC + ' с</div>';
+'';
     }
     $("statusPanel").innerHTML = html;
     var flee = $("fleeBtn");
@@ -1098,19 +1104,10 @@ function updateStatus(){
       bar.style.width = Math.max(0, (foe.hp / foe.maxHp) * 100) + "%";
       fwrap.setAttribute("aria-valuenow", Math.ceil(foe.hp));
       fwrap.setAttribute("aria-valuemax", foe.maxHp);
-      $("foeHpLine").innerHTML = "HP " + fmt(foe.hp) + " / " + fmt(foe.maxHp) + " · нагорода: " +
-        '<span class="yellow">+' + fmt(foe.rewardMoney) + " 💰</span>" +
-        (foe.rewardTickets > 0 ? '<span class="cyan"> +' + foe.rewardTickets + " 🎟️</span>" : "");
+      $("foeHpLine").innerHTML = "HP " + fmt(foe.hp) + " / " + fmt(foe.maxHp);
       var eatenPct = foe.startMoney > 0 ? (foe.eaten / foe.startMoney) * 100 : 0;
-      $("stolenLine").innerHTML = "🍽️ Їсть " + MONSTER_EAT_PCT_PER_SEC + "% твого балансу за секунду · уже з’їв: " +
-        fmt(foe.eaten) + " 💰 (" + eatenPct.toFixed(1) + "%)" +
-        '<span style="font-weight:normal;color:var(--dim)"> · лікується на ' +
-        Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого; відсоток не росте з часом</span>";
-      $("bossNote").innerHTML = "перемога поверне з'їдене · монстр утече, щойно з'їсть " + fmtPct(foe.eatCapPct || monsterEatCapPct(s)) +
-        " від суми на старті бою (" + fmt(foe.eatCap) + " 💰) — більше він узяти не може · межа ситості росте з монстрами: 30% на першому, до 100% на дуже пізніх · твої гроші: " +
-        '<span class="yellow">' + fmt(s.money) + " 💰</span>" +
-        "<br>шанси дропу з цього монстра: " + pityLine(s) +
-        " — ростуть з кожним убитим монстром без дропу, після випадання скидаються";
+      $("stolenLine").innerHTML = "🍽️ З’їв " + fmt(foe.eaten) + " 💰 (" + eatenPct.toFixed(1) +
+        "%) · межа втечі " + fmtPct(foe.eatCapPct || monsterEatCapPct(s));
       $("fleeBtn").textContent = "🏃 Втекти (монстр забере з'їдені " + fmt(foe.eaten) + " 💰)";
     } else {
       bar.style.width = Math.max(0, Math.min(100, (foe.hitsDone / foe.hitsNeeded) * 100)) + "%";
@@ -1119,9 +1116,7 @@ function updateStatus(){
       $("virusTitle").textContent = "🦠 ВІРУС-УХИЛЯТОР · влучання " + foe.hitsDone + "/" + foe.hitsNeeded +
         " · лишилося " + Math.max(0, foe.timeLeft).toFixed(1) + " с";
       $("foeHpLine").innerHTML = "треба ще влучити: <span class=\"bold\" style=\"color:var(--epic)\">" +
-        (foe.hitsNeeded - foe.hitsDone) + "</span> · нагорода: " +
-        '<span class="yellow">+' + fmt(foe.rewardMoney) + " 💰</span>" +
-        (foe.rewardTickets > 0 ? '<span class="cyan"> +' + foe.rewardTickets + " 🎟️</span>" : "");
+        (foe.hitsNeeded - foe.hitsDone) + "</span>";
     }
   }
   void now;
@@ -1488,19 +1483,22 @@ function panelHtml(){
     return '<li class="' + (done ? "done" : "") + '">' + (done ? "✅" : "🔒") + " " + fmt(sec.clicks) + " кліків → " + secretRewardText(sec, s) + "</li>";
   }).join("") + "</ul></div>";
 
+  h += '<details class="howto" id="guide" style="margin-top:24px"><summary>📖 Довідник: монстри і віруси</summary><ul>' +
+    "<li>👾 <b>Монстр</b> кожні " + BOSS_EVERY_CLICKS + " кліків. Їсть " + MONSTER_EAT_PCT_PER_SEC + "% від поточного балансу за секунду; відсоток не росте з часом бою. Лікується " + Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого, але сумарно не більше ніж на " + Math.round(MONSTER_HEAL_CAP_FRACTION * 100) + "% свого max HP. HP масштабується під силу кліку, комбо, крит і петів.</li>" +
+    "<li>🍽️ <b>Межа ситості:</b> монстр тікає сам, щойно з'їсть межу від суми на старті бою; більше взяти не може. Зараз твоя межа — <b>" + fmtPct(monsterEatCapPct(s)) + "</b> (переможено монстрів: " + s.bossesKilled + "). Ріст довгий і нелінійний: 30% на першому, +0,30% за кожного з перших 50 переможених, далі +0,16%; приблизно 33-й тікає на 40%, 100-й — на 53%, 200-й — на 69%, 300-й — на 85%, а 100% — лише близько 395-го. Перемога повертає з'їдене + нагороду грошима і +1 🎟️ (30% шанс ще +1 🎟️). Кнопка втечі віддає монстру з'їдене.</li>" +
+    "<li>✨ <b>Шанси дропу з наступного монстра зараз:</b> 🎫 золотий квиток — <b>" + fmtChance(pityChance(s, "golden")) + "</b> (старт " + fmtChance(PITY_CHANCES.golden.base) + ", +" + fmtChance(PITY_CHANCES.golden.step) + " за вбитого без дропу); 🗝️ старий ключ — <b>" + fmtChance(pityChance(s, "old")) + "</b> (старт " + fmtChance(PITY_CHANCES.old.base) + ", +" + fmtChance(PITY_CHANCES.old.step) + "); 🔑 золотий ключ — <b>" + fmtChance(pityChance(s, "gold")) + "</b> (старт " + fmtChance(PITY_CHANCES.gold.base) + ", +" + fmtChance(PITY_CHANCES.gold.step) + "). Після випадання шанс цієї речі скидається до стартового й росте заново; гарантії з кожного 5-го немає.</li>" +
+    "<li>🦠 <b>Вірус</b> кожні " + VIRUS_EVERY_CLICKS + " кліків. HP немає: треба самому влучити " + virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) + " с; далі влучань більше, але й часу більше. Пети по вірусу не б'ють. Він телепортується після кожного влучання, меншає, іноді робить подвійний стрибок і дрейфує. Не встиг — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
+    "<li>🎁 <b>Нагорода віруса:</b> гроші й гарантовано +1 🎟️; 📎 скріпка — 25%; 🎫 золотий квиток — рідкісні 3%.</li>" +
+    "</ul></details>";
+
   h += '<details class="howto" id="howTo" style="margin-top:24px"><summary>❓ Як грати</summary><ul>' +
     "<li>Клікай по предмету — отримуй валюту й XP. Предмет має міцність і тріскається; розбився — з’явиться випадковий зібраний, кращі частіше. Вручну предмет не міняється!</li>" +
     "<li>Швидкі кліки тримають 🔥 комбо: +1% доходу за комбо, максимум +100%.</li>" +
-    "<li>👾 Монстр кожні " + BOSS_EVERY_CLICKS + " кліків: він їсть твої гроші ПРОЦЕНТАМИ — " +
-      MONSTER_EAT_PCT_PER_SEC + "% від поточного балансу за секунду, і цей відсоток НЕ росте з часом бою. Лікується " +
-      Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого. Перемога поверне з'їдене + нагороду; монстр утече сам, щойно з'їсть межу ситості від суми на старті бою — зараз це " +
-      fmtPct(monsterEatCapPct(s)) + ". Межа потроху росте з монстрами (+0,35% за переможеного): перший тікає на 30%, приблизно 33-й — на 41%, а 100% — лише дуже пізні монстри, після двохсот. Або втечи ти кнопкою — тоді він забере з'їдене. Монстри тепер міцніші: HP масштабується під твою силу кліку, комбо, крит і петів, тож бій триває довше й напруженіше, але лишається переможним.</li>" +
-    "<li>🦠 Вірус кожні " + VIRUS_EVERY_CLICKS + " кліків. У нього немає HP: треба САМОМУ влучити по ньому " +
-      virusHitsNeeded(s) + " разів за " + virusTimeFor(virusHitsNeeded(s)).toFixed(0) +
-      " с (далі влучань треба більше, але й часу дається більше). Пети по вірусу не б'ють — тільки ти. Вірус телепортується після кожного влучання, меншає й ухиляється. Перемога дає гроші й гарантовано +1 🎟️. Не встиг — дохід ×0.5 і комбо в нуль на " + VIRUS_PENALTY_SEC + " с.</li>" +
+    "<li>👾 Монстр і 🦠 вірус приходять за кліками. Правила, межа ситості й поточні шанси дропу — у «📖 Довіднику» вище, щоб під час бою екран був чистий.</li>" +
+
     "<li>🎟️ Квитки — на категорійні кейси (предмет 1, фон 2, валюта 2, пет 3) і кейси рівнів: 🎁 рідкісний 3, 💎 епічний 7.</li>" +
-    "<li>🎫 Золотий квиток не купується й не випадає гарантовано з кожного 5-го монстра: шанс починається з " + fmtChance(PITY_CHANCES.golden.base) + " і росте на +" + fmtChance(PITY_CHANCES.golden.step) + " за кожного вбитого монстра без дропу, доки не випаде; після випадання скидається й росте заново. Поточний шанс видно в бою з монстром і в розділі квитків. Відкриває 👑 легендарний кейс — тільки легендарне й секретне.</li>" +
-    "<li>🔐 Ключі — предмети, не валюта: 📎 скріпка з віруса (25%), а 🗝️ старий і 🔑 золотий ключ із монстрів — за тим самим «шансом, що росте»: 🗝️ від " + fmtChance(PITY_CHANCES.old.base) + " (+" + fmtChance(PITY_CHANCES.old.step) + " за монстра), 🔑 від " + fmtChance(PITY_CHANCES.gold.base) + " (+" + fmtChance(PITY_CHANCES.gold.step) + " за монстра), після випадання шанс скидається. Поточні шанси — у розділі «Ключі». Кожен ключ відкриває свій кейс.</li>" +
+    "<li>🎫 Золотий квиток відкриває 👑 легендарний кейс — тільки легендарне й секретне. Звідки береться і які шанси — у довіднику вище.</li>" +
+    "<li>🔐 Ключі — предмети, не валюта: кожен відкриває свій кейс, шанси — у довіднику й розділі «Ключі».</li>" +
     "<li>🐾 Дублікати петів — окремі екземпляри: став кількох однакових у слоти, качай кожного окремо. Слоти купуються, ціна ×10. Пети б'ють предмет і монстра, але не вірус.</li>" +
     "<li>🖼️ Фони — живі сцени (місто, вулкан, сяйво…) із бонусом до доходу. 🍬 Валюти-предмети множать клік і світяться біля «+N».</li>" +
     "<li>Рівні дають +5% доходу кожен і 🧩 крихти; автоклік і пети заробляють самі, навіть офлайн (50%, до 8 годин).</li>" +
@@ -1925,6 +1923,7 @@ function handleClick(e){
       s = bres.st;
       events = bres.events.concat(events, breakXp.events);
       showBreak(bres.brokenId);
+      addParticle(50, 34, "+" + fmt(bres.bonus) + " " + s.activeCurrency + " +" + bres.frags + " 🧩", false);
       structural = true;
       if (s.soundOn) beep(180, 0.25);
     }
@@ -1949,12 +1948,8 @@ function handleClick(e){
     renderedPetSig = null;
     var ticketText = spawn.rewardTickets > 0 ? " і +" + spawn.rewardTickets + " 🎟️" : "";
     toast(spawn.kind === "boss"
-      ? "👾 МОНСТР! Він їсть " + MONSTER_EAT_PCT_PER_SEC + "% твого балансу за секунду (відсоток не росте) і лікується " +
-        Math.round(MONSTER_HEAL_FRACTION * 100) + "% з'їденого. Вбий його — поверне з'їдене + " +
-        fmt(spawn.rewardMoney) + " 💰" + ticketText + ". Утече сам, з'ївши " + fmtPct(spawn.eatCapPct) + " від суми на старті (межа росте з монстрами до 100%). Шанси дропу: " + pityLine(s) + " (ростуть без дропу, скидаються після випадання)."
-      : "🦠 ВІРУС! У нього немає HP і пети не допоможуть: влуч сам " + spawn.hitsNeeded + " разів за " +
-        spawn.timeTotal.toFixed(0) + " с — він телепортується й ухиляється після кожного влучання! Нагорода: +" +
-        fmt(spawn.rewardMoney) + " 💰" + ticketText);
+      ? "👾 МОНСТР! Бий, поки не з'їв межу " + fmtPct(spawn.eatCapPct) + "."
+      : "🦠 ВІРУС! Влуч сам " + spawn.hitsNeeded + " разів за " + spawn.timeTotal.toFixed(0) + " с.");
     if (s.soundOn) beep(spawn.kind === "boss" ? 160 : 240, 0.25);
   }
   refreshArena();
@@ -2070,6 +2065,7 @@ function tick(){
         s = bres.st;
         events = events.concat(bres.events, xpRes.events);
         showBreak(bres.brokenId);
+        addParticle(50, 34, "+" + fmt(bres.bonus) + " " + s.activeCurrency + " +" + bres.frags + " 🧩", false);
         structural = true;
         if (s.soundOn) beep(180, 0.25);
       }
