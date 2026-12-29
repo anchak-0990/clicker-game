@@ -430,7 +430,17 @@ function skinMaxHpFor(s, skinId){
   var rarity = SKINS[skinId] ? SKINS[skinId].rarity : "common";
   return Math.ceil(Math.max(20, rawIncomeWithSkin(s, skinId) * SKIN_DURABILITY[rarity]));
 }
-function petInterval(p){ return Math.max(0.4, (PETS[p.defId] ? PETS[p.defId].interval : 2) * Math.pow(0.88, p.speedLvl)); }
+var PET_POWER_MAX_LVL = 20;
+var PET_SPEED_MIN_INTERVAL = 0.4;
+function petInterval(p){ return Math.max(PET_SPEED_MIN_INTERVAL, (PETS[p.defId] ? PETS[p.defId].interval : 2) * Math.pow(0.88, p.speedLvl)); }
+function petSpeedMaxLvl(p){
+  var base = PETS[p.defId] ? PETS[p.defId].interval : 2;
+  if (base <= PET_SPEED_MIN_INTERVAL) return 0;
+  return Math.ceil(Math.log(PET_SPEED_MIN_INTERVAL / base) / Math.log(0.88));
+}
+function petUpgradeMaxed(pet, kind){
+  return kind === "power" ? pet.powerLvl >= PET_POWER_MAX_LVL : pet.speedLvl >= petSpeedMaxLvl(pet);
+}
 function petHitBase(p){
   var def = PETS[p.defId];
   return def ? def.income * def.interval * Math.pow(1.4, p.powerLvl) : 0;
@@ -1264,13 +1274,19 @@ function petCopies(pet){ return s.pets.filter(function(p){ return p.defId === pe
 function petUpgradeBtn(pet, kind){
   var cost = kind === "power" ? petPowerCost(pet) : petSpeedCost(pet);
   var copy = petCopies(pet) > 1 ? " №" + petCopyNumber(pet) : "";
+  var maxed = petUpgradeMaxed(pet, kind);
   var label = kind === "power"
-    ? "💪 сила " + pet.powerLvl + "→" + (pet.powerLvl + 1)
-    : "⚡ швидкість " + pet.speedLvl + "→" + (pet.speedLvl + 1);
+    ? (maxed ? "💪 сила: МАКС " + PET_POWER_MAX_LVL + "/" + PET_POWER_MAX_LVL
+             : "💪 сила " + pet.powerLvl + "/" + PET_POWER_MAX_LVL + " → " + (pet.powerLvl + 1))
+    : (maxed ? "⚡ швидкість: МАКС " + petInterval(pet).toFixed(2) + " с"
+             : "⚡ швидкість " + pet.speedLvl + "/" + petSpeedMaxLvl(pet) + " → " + (pet.speedLvl + 1));
   return '<button type="button" class="mini-btn upgrade" data-action="pet-upgrade" data-kind="' + kind +
-    '" data-uid="' + pet.uid + '" data-cost-money="' + cost + '"' +
-    ' aria-label="Прокачати ' + (kind === "power" ? "силу удару" : "швидкість удару") + " пета " +
-    PETS[pet.defId].name + copy + " за " + fmt(cost) + ' грошей">' + label + " · " + fmt(cost) + " 💰</button>";
+    '" data-uid="' + pet.uid + '" data-cost-money="' + cost + '"' + (maxed ? ' data-maxed="1" disabled' : "") +
+    ' aria-label="' + (maxed
+      ? (kind === "power" ? "Сила удару" : "Швидкість удару") + " пета " + PETS[pet.defId].name + copy + " на максимумі"
+      : "Прокачати " + (kind === "power" ? "силу удару" : "швидкість удару") + " пета " +
+        PETS[pet.defId].name + copy + " за " + fmt(cost) + " грошей") + '">' +
+    label + (maxed ? "" : " · " + fmt(cost) + " 💰") + "</button>";
 }
 
 function panelHtml(){
@@ -1397,7 +1413,7 @@ function panelHtml(){
 
   h += '<h2>🐾 ПЕТИ <span class="small" style="font-weight:normal">(активних: ' + actives.length + "/" + s.petSlots +
     " слотів, усього петів: " + s.pets.length + ")</span></h2>";
-  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Пети літають навколо й б’ють предмет та монстра, але по вірусу влучити не можуть — вірус долаєш тільки сам. Сила й швидкість удару прокачуються окремо для кожного екземпляра, продаж — тільки з підтвердженням.</p>';
+  h += '<p class="small" style="margin-bottom:8px">Кожен дубль пета — окремий екземпляр: два коти можуть битися поруч, якщо вистачить слотів. Пети літають навколо й б’ють предмет та монстра, але по вірусу влучити не можуть — вірус долаєш тільки сам. Сила й швидкість удару прокачуються окремо для кожного екземпляра: сила — максимум рівень 20, швидкість — до удару кожні 0,40 с; на максимумі кнопка пише МАКС і гроші не списуються. Продаж — тільки з підтвердженням.</p>';
   if (s.petSlots < MAX_PET_SLOTS){
     h += '<button type="button" class="btn case" data-action="buy-slot" data-cost-money="' + slotCost(s.petSlots) +
       '" style="margin-bottom:8px" aria-label="Купити слот для пета за ' + fmt(slotCost(s.petSlots)) + ' грошей">' +
@@ -1759,15 +1775,16 @@ function buySlot(){
   afterAction();
 }
 function upgradePet(pet, kind){
+  if (petUpgradeMaxed(pet, kind)) return;
   var cost = kind === "power" ? petPowerCost(pet) : petSpeedCost(pet);
   if (s.money < cost) return;
   s.money -= cost;
   if (kind === "power") pet.powerLvl += 1; else pet.speedLvl += 1;
   var name = pet.defId + " " + PETS[pet.defId].name + (petCopies(pet) > 1 ? " №" + petCopyNumber(pet) : "");
   toast(kind === "power"
-    ? "💪 " + name + ": сила удару рівень " + pet.powerLvl + ", удар +" +
+    ? "💪 " + name + ": сила удару рівень " + pet.powerLvl + "/" + PET_POWER_MAX_LVL + (petUpgradeMaxed(pet, "power") ? " (МАКС)" : "") + ", удар +" +
       fmt(petHitBase(pet) * bgMult(s) * levelMult(s)) + " " + s.activeCurrency
-    : "⚡ " + name + ": швидкість рівень " + pet.speedLvl + ", удар кожні " + petInterval(pet).toFixed(2) + " с");
+    : "⚡ " + name + ": швидкість рівень " + pet.speedLvl + "/" + petSpeedMaxLvl(pet) + (petUpgradeMaxed(pet, "speed") ? " (МАКС)" : "") + ", удар кожні " + petInterval(pet).toFixed(2) + " с");
   if (s.soundOn) beep(990, 0.12);
   afterAction();
 }
